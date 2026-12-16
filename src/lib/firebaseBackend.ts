@@ -16,7 +16,7 @@ import {
   FieldPath, arrayUnion, deleteDoc, deleteField, doc, getDoc, getDocs, collection, getFirestore, runTransaction,
   serverTimestamp, setDoc, updateDoc, writeBatch,
 } from 'firebase/firestore';
-import type { Backend, ChildRow } from './backend';
+import type { Backend, ChildRow, QaDoc } from './backend';
 import type { Pack } from '../content/pack';
 
 const EMAIL_KEY = 'emb-signin-email';
@@ -141,6 +141,11 @@ export function create(config: { apiKey: string; authDomain: string; projectId: 
         }
         tx.set(ref, { ...out, updatedBy: uid });
       });
+    },
+
+    async loadQa(lang) {
+      const d = await getDoc(doc(db, 'qa', lang));
+      return d.exists() ? (d.data() as QaDoc) : null;
     },
 
     async saveReview(lang, texts, marks) {

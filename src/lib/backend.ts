@@ -8,6 +8,13 @@ import type { Progress } from './progress';
 export interface ChildRow { id: string; name: string; avatar: string; position: number; progress: Progress }
 export interface User { uid: string; email: string | null }
 
+/** One AI reviewer's opinion of a translation (scripts/qa/ai.mjs). */
+export interface QaOpinion { s?: number; ok?: boolean; rk?: string; re?: string; fix?: string; back?: string }
+/** Cross-check result for one text: v = ok | check | error (scripts/qa/check.mjs). */
+export interface QaItem { k: string; h: string; /** the text that was checked */ t?: string; v: 'ok' | 'check' | 'error'; at?: string; split?: boolean;
+  rules?: { l: 'error' | 'warn'; c: string; m: string }[]; ai?: Record<string, QaOpinion> }
+export interface QaDoc { updated?: string; models?: { id: string; name: string }[]; counts?: Record<string, number>; items: QaItem[] }
+
 export interface Backend {
   onAuth(cb: (u: User | null) => void): () => void;
   signInWithGoogle(): Promise<void>;
@@ -36,6 +43,8 @@ export interface Backend {
   publishContent(pack: Pack, uid: string): Promise<void>;
   /** merges one language's corrections and marks key by key (reviewers of that language, admins) */
   saveReview(lang: LangId, texts: Record<string, string | null>, marks: Record<string, ReviewMark | null>): Promise<void>;
+  /** translation cross-check results for one language (admins, and reviewers of that language) */
+  loadQa(lang: LangId): Promise<QaDoc | null>;
 }
 
 const env = import.meta.env;

@@ -5,7 +5,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { LANGS, type LangId } from '../content';
 import { GROUPS, entries, koOf, placeholders, shippedText, type Entry, type Group } from '../content/i18n';
 import { LANG_IDS, type Pack, type ReviewMark } from '../content/pack';
-import { contentStore, publishedPack, saveReviewToServer, setPublishedPack } from '../lib/contentStore';
+import { contentStore, loadQaFromServer, publishedPack, saveReviewToServer, setPublishedPack } from '../lib/contentStore';
+import type { QaDoc, QaItem } from '../lib/backend';
 import { useAccount } from '../lib/account';
 import { AccountPanel } from './AccountPanel';
 import { useNav } from '../nav';
@@ -18,14 +19,17 @@ const LANG_KEY = 'emb-review-lang';
 const load = <T,>(k: string, f: T): T => { try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : f; } catch { return f; } };
 const save = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full */ } };
 
-type Filter = 'all' | 'todo' | 'ok' | 'fixed' | 'flag';
+type Filter = 'all' | 'todo' | 'ok' | 'fixed' | 'flag' | 'ai';
 const FILTERS: { id: Filter; ko: string; en: string }[] = [
   { id: 'all', ko: '전체', en: 'All' },
   { id: 'todo', ko: '검수 전', en: 'To check' },
   { id: 'fixed', ko: '고침', en: 'Fixed' },
   { id: 'flag', ko: '다시 볼 것', en: 'Flagged' },
   { id: 'ok', ko: '확인함', en: 'OK' },
+  { id: 'ai', ko: 'AI가 확인 요청', en: 'AI flagged' },
 ];
+
+const AI_NAME: Record<string, string> = { g: 'Gemini', o: 'GPT' };
 
 function download(name: string, text: string) {
   const a = document.createElement('a');
@@ -47,10 +51,22 @@ export function Review() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [, bump] = useState(0);
+  const [qa, setQa] = useState<QaDoc | null>(null);
 
   useEffect(() => save(DRAFT_KEY, draft), [draft]);
   useEffect(() => save(NAME_KEY, name), [name]);
   useEffect(() => save(LANG_KEY, lang), [lang]);
+  // AI cross-check results for this language (admins, and reviewers of this language)
+  const canQa = acc.enabled && !!acc.email && acc.reviewLangs.includes(lang);
+  useEffect(() => {
+    setQa(null);
+    if (!canQa) return;
+    let live = true;
+    void loadQaFromServer(lang).then((d) => { if (live) setQa(d); });
+    return () => { live = false; };
+  }, [lang, canQa]);
+  const qaBy = useMemo(() => new Map((qa?.items ?? []).map((x) => [x.k, x] as [string, QaItem])), [qa]);
+  const qaOf = (k: string) => { const x = qaBy.get(k); return x && x.v !== 'ok' ? x : undefined; };
 
   const all = useMemo(() => entries(), []);
   const dText = draft.text[lang] ?? {};
@@ -69,7 +85,8 @@ export function Review() {
     if (e.group !== group) return false;
     const m = mark(e.key);
     if (filter === 'todo' && m) return false;
-    if (filter !== 'all' && filter !== 'todo' && m?.s !== filter) return false;
+    if (filter === 'ai') { if (!qaOf(e.key)) return false; }
+    else if (filter !== 'all' && filter !== 'todo' && m?.s !== filter) return false;
     if (q.trim()) {
       const s = q.trim().toLowerCase();
       return [e.where, e.get(lang), koOf(e, lang), e.en ?? ''].some((x) => x.toLowerCase().includes(s));
@@ -182,6 +199,12 @@ export function Review() {
           <b>{counts.done} / {counts.total}</b> 검수함 · reviewed{counts.flag ? ` · ⚑ ${counts.flag}` : ''}
           <div className="mini-bar"><i style={{ width: `${(counts.done / Math.max(1, counts.total)) * 100}%` }} /></div>
         </div>
+        {qa && (
+          <p className="qa-summary">
+            AI 교차 검사 · AI cross-check: <b className="qa-err">오류 {qa.counts?.error ?? 0}</b> · <b className="qa-chk">확인 필요 {qa.counts?.check ?? 0}</b>
+            {qa.updated ? <small> · {qa.updated.slice(0, 10)} ({(qa.models ?? []).map((m) => m.name).join(', ') || '규칙 검사'})</small> : null}
+          </p>
+        )}
         <label className="field" htmlFor="rv-name"><span className="label">검수자 이름 · Your name</span>
           <input id="rv-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="예: Nguyen Lan" /></label>
       </section>
@@ -193,7 +216,7 @@ export function Review() {
       </nav>
       <div className="review-tools">
         <div className="chips" role="group" aria-label="상태">
-          {FILTERS.map((f) => <button key={f.id} className="chip" aria-pressed={f.id === filter} onClick={() => setFilter(f.id)}>{f.ko}<small>{f.en}</small></button>)}
+          {FILTERS.filter((f) => f.id !== 'ai' || qa).map((f) => <button key={f.id} className="chip" aria-pressed={f.id === filter} onClick={() => setFilter(f.id)}>{f.ko}<small>{f.en}</small></button>)}
         </div>
         <input className="review-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="찾기 · Search" aria-label="찾기" />
       </div>
@@ -215,6 +238,30 @@ export function Review() {
               <textarea id={`rv-${e.key}`} lang={lang} rows={Math.min(6, Math.max(1, Math.ceil(cur.length / 38)))} value={cur}
                 onChange={(ev) => setText(e, ev.target.value)} />
               {badPh && <p className="form-error">{ph} 표시는 그대로 두어야 해요 · Keep {ph} as is.</p>}
+              {(() => {
+                const x = qaOf(e.key);
+                if (!x) return null;
+                const stale = x.t != null && x.t !== cur;
+                return (
+                  <div className={`qa-box qa-${x.v}`} role="note">
+                    <p className="qa-head">{x.v === 'error' ? '오류 가능성 높음 · Likely wrong' : 'AI가 확인을 요청했어요 · Please check'}
+                      {x.split && <small> · 두 AI 의견이 달라요 · reviewers disagree</small>}
+                      {stale && <small> · 검사 뒤 글이 바뀌었어요 · changed since the check</small>}</p>
+                    {x.rules?.map((f, i) => <p key={i} className="qa-rule">• {f.m}</p>)}
+                    {Object.entries(x.ai ?? {}).map(([id, o]) => (
+                      <div key={id} className="qa-ai">
+                        <p><b>{AI_NAME[id] ?? id}</b> {o.s ? `${o.s}/5` : ''}{o.ok === false ? ' · 뜻이 달라요 · meaning differs' : ''}</p>
+                        {(o.rk || o.re) && <p>{o.rk}{o.re && <span lang="en" className="qa-en"> {o.re}</span>}</p>}
+                        {o.back && <p className="qa-back"><span>역번역 · Back-translation</span>{o.back}</p>}
+                        {o.fix && o.fix !== cur && (
+                          <p className="qa-fix"><span>제안 · Suggestion</span><span lang={lang}>{o.fix}</span>
+                            <button className="chip" onClick={() => setText(e, o.fix!)}>이 문장으로 고치기 · Use this</button></p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
               {m?.s === 'flag' && (
                 <input className="review-note" value={m.note ?? ''} placeholder="무엇이 문제인가요? · What needs another look?"
                   onChange={(ev) => setMark(e, { ...m, note: ev.target.value })} />

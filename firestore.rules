@@ -37,6 +37,13 @@ service cloud.firestore {
     match /admins/{uid} { allow read: if signedIn() && request.auth.uid == uid; allow write: if false; }
     match /reviewers/{uid} { allow read: if signedIn() && request.auth.uid == uid; allow write: if false; }
 
+    // Translation cross-check results (written by the GitHub Actions job with a service account,
+    // which bypasses these rules): admins read all languages, reviewers their own.
+    match /qa/{lang} {
+      allow read: if isAdmin() || (isReviewer() && lang in reviewer().langs);
+      allow write: if false;
+    }
+
     // Published content: everyone reads; admins write anything;
     // reviewers may only change their own languages' corrections and marks (plus the 'updated' time).
     match /content/{id} {

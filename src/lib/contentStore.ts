@@ -4,7 +4,7 @@
 
 import { emptyPack, type Pack, type ReviewMark } from '../content/pack';
 import type { LangId } from '../content/types';
-import { backend } from './backend';
+import { type QaDoc, backend } from './backend';
 
 export interface ContentStore {
   /** The published pack, or null when none is published yet. */
@@ -103,4 +103,11 @@ export async function saveReviewToServer(lang: LangId, texts: Record<string, str
     const m = e instanceof Error ? e.message : String(e);
     throw new Error(/permission/i.test(m) ? '이 언어의 검수 권한이 없어요.' : m);
   }
+}
+
+/** Translation cross-check results for one language, or null (no server, no permission, never run). */
+export async function loadQaFromServer(lang: LangId): Promise<QaDoc | null> {
+  const p = backend();
+  if (!p) return null;
+  try { return await (await p).loadQa(lang); } catch { return null; }
 }
