@@ -1,3 +1,5 @@
+import { Repair, mask, composite, type Box } from './StudioArt';
+import { backend } from '../lib/backend';
 import { StoryImport } from './StoryImport';
 import { inspect, type Report } from '../lib/liveQa';
 import { Summary, Feedback, allowAction } from '../components/LiveQa';
@@ -292,6 +294,49 @@ function wordOptions(pack: Pack) {
   return [...ids].map((id) => ({ id, ko: pack.words.find((w) => w.id === id)?.ko ?? V[id]?.ko ?? id }));
 }
 
+function DraftRepair({page,index,reference,apply,disabled,lock}:{
+  page:PackPage;index:number;reference?:string;apply:(url:string)=>void;disabled:boolean;lock:(value:boolean)=>void;
+}){
+  const [pending,setPending]=useState(false);
+  const [error,setError]=useState('');
+  const [preview,setPreview]=useState<{base:string;src:string;cost:number}>();
+  const original=page.img;
+  if(!original)return null;
+  async function fix(box:Box,note:string){
+    if(!original||pending||disabled)return;
+    const aligned=reference?.startsWith('data:image/')?reference:undefined;
+    if(!window.confirm((index+1)+'쪽 그림과 본문, 선택 영역, 수정 요청'+(aligned?', 앞쪽 참고 그림':'')+'을 오픈에이아이로 보내 수정 시안을 만들까요? 보통 품질로 약 '+(aligned?79:67)+'원이며 월 한도에서 150원을 먼저 예약해요. 적용하지 않아도 생성 비용이 들어요.'))return;
+    setPending(true);lock(true);setError('');
+    try{
+      const be=await backend();
+      if(!be)throw new Error('생성 서버에 연결하지 못했어요.');
+      const ko=page.ko.trim().slice(0,280)||'기존 그림의 상황을 유지하세요.';
+      const data=await be.studio<{result:{src:string};cost:number}>({
+        action:'repair',requestId:crypto.randomUUID(),quality:'medium',original,mask:mask(box),note,
+        cast:'원본과 참고 그림에 나오는 동일한 인물의 외모와 옷을 유지하세요.',
+        page:{ko,scene:'원본 장면에서 선택한 부분만 수정하세요.'},
+        ...(aligned?{reference:aligned}:{})
+      });
+      const src=await composite(original,data.result.src,box);
+      setPreview({base:original,src,cost:data.cost});
+    }catch(e){
+      setError(e instanceof Error&&/[가-힣]/.test(e.message)?e.message:'수정 결과를 받지 못했어요. 재시도 전에 사용액을 확인해 주세요.');
+    }finally{setPending(false);lock(false);}
+  }
+  return <div className="ai-book stack">
+    {preview&&preview.base===original?<section className="stack">
+      <b>수정 시안 · 약 {preview.cost}원 사용</b>
+      <img src={preview.src} alt={(index+1)+'쪽 수정 시안'}/>
+      <div className="chips">
+        <button className="btn2 small" disabled={disabled} onClick={()=>{apply(preview.src);setPreview(undefined);}}>이 그림 적용</button>
+        <button className="ghost" disabled={disabled} onClick={()=>setPreview(undefined)}>원본 유지</button>
+      </div>
+    </section>:<Repair src={original} busy={disabled} can={!disabled} fix={fix}/>}
+    {pending&&<small role="status">수정 시안을 만들고 있어요. 이 화면에서 기다려 주세요.</small>}
+    {error&&<p role="alert">{error}</p>}
+  </div>;
+}
+
 function StoryEditor({ story, pack, builtIn, onChange, onDiscard }: {
   story: PackStory;
   pack: Pack;
@@ -302,6 +347,7 @@ function StoryEditor({ story, pack, builtIn, onChange, onDiscard }: {
   const [backdrop, setBackdrop] = useState('#E7F0E5');
   const [busy, setBusy] = useState<number | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const {isAdmin}=useAccount();
   const words = wordOptions(pack);
   const { report } = useContext(Live)!;
   const [imageError,setImageError] = useState('');
@@ -359,9 +405,9 @@ function StoryEditor({ story, pack, builtIn, onChange, onDiscard }: {
           <div className="row" style={{ alignItems: 'center' }}>
             <b>{i + 1}쪽</b>
             <span className="admin-page-tools">
-              <button className="ghost" disabled={i === 0} onClick={() => onChange((s) => { [s.pages[i - 1], s.pages[i]] = [s.pages[i], s.pages[i - 1]]; })} aria-label={`${i + 1}쪽 위로`}>↑</button>
-              <button className="ghost" disabled={i === story.pages.length - 1} onClick={() => onChange((s) => { [s.pages[i + 1], s.pages[i]] = [s.pages[i], s.pages[i + 1]]; })} aria-label={`${i + 1}쪽 아래로`}>↓</button>
-              <button className="ghost danger" disabled={story.pages.length === 1} onClick={() => onChange((s) => { s.pages.splice(i, 1); })}>쪽 지우기</button>
+              <button className="ghost" disabled={busy!==null||i === 0} onClick={() => onChange((s) => { [s.pages[i - 1], s.pages[i]] = [s.pages[i], s.pages[i - 1]]; })} aria-label={`${i + 1}쪽 위로`}>↑</button>
+              <button className="ghost" disabled={busy!==null||i === story.pages.length - 1} onClick={() => onChange((s) => { [s.pages[i + 1], s.pages[i]] = [s.pages[i], s.pages[i + 1]]; })} aria-label={`${i + 1}쪽 아래로`}>↓</button>
+              <button className="ghost danger" disabled={busy!==null||story.pages.length === 1} onClick={() => onChange((s) => { s.pages.splice(i, 1); })}>쪽 지우기</button>
             </span>
           </div>
           <div className="admin-page">
@@ -381,6 +427,10 @@ function StoryEditor({ story, pack, builtIn, onChange, onDiscard }: {
               <LangFields idPrefix={`pg-${i}`} multiline field={`story.${story.id}.p${i+1}`} />
             </div>
           </div>
+          {isAdmin&&pg.img?.startsWith('data:image/')&&<DraftRepair
+            key={story.id+'-'+i} index={i} page={pg} reference={i?story.pages[i-1]?.img:undefined}
+            disabled={busy!==null} lock={v=>setBusy(v?i:null)}
+            apply={url=>onChange(s=>{if(s.pages[i]?.img===pg.img)s.pages[i].img=url;})}/>}
           <WordPicker text={pg.ko} words={words} value={pg.w ?? []} onChange={(w) => onChange((s) => { s.pages[i].w = w; })} />
         </div>
       ))}
