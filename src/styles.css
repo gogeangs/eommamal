@@ -1208,3 +1208,9 @@ button:not(.no-press):not(:disabled):active{transform:translateY(1px) scale(.97)
 .voice-help summary { cursor: pointer; padding: 10px; font-weight: 700; text-decoration: underline; }
 .voice-help details b { font-size: 1.25rem; }
 .voice-help.floating { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); top: max(12px, env(safe-area-inset-top)); width: min(88vw, 430px); box-shadow: 0 3px 15px #0002; pointer-events: none; }
+
+/* Korean is a standalone reading option above the six bilingual choices. */
+.lang-list .korean-choice { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: center; gap: 10px; min-height: 56px; }
+.lang-list .korean-choice b { font-family: var(--ko); }
+.welcome .sheet .lang-list { margin-top: 4px; }
+@media (max-height: 760px) { .welcome .welcome-art { display: none; } }

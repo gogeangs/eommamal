@@ -185,7 +185,7 @@ export function Trace({ storyId }: { storyId: string }) {
           <p className="tw-ko">
             {sy.map((c, i) => <span key={i} className={i < si ? 'ok' : i === si ? 'cur' : ''}>{c}</span>)}
           </p>
-          <p className="lead" lang={p.lang}>{V[w][p.lang]}</p>
+          {p.lang !== 'ko' && <p className="lead" lang={p.lang}>{V[w][p.lang]}</p>}
         </div>
         <button className="btn2 say" aria-label="소리 듣기" onClick={() => sayKo(V[w].ko)}>▶</button>
       </div>

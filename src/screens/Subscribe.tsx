@@ -33,7 +33,7 @@ const MO: Record<LangId, Record<Key, string>> = {
   en: { done: `You've read today's ${DAILY_STORIES} stories`, tomorrow: 'Read more tomorrow! Stories you read today and word games are still open.', ask: 'With a family subscription you can read as much as you like — ask your mom and dad!', plan: 'Family subscription', b1: 'Every story, every day, no limit', b2: 'New stories as soon as they come out', b3: 'For all the children in your family', renew: 'Renews monthly. Cancel anytime in App Store or Google Play.', appOnly: 'You can subscribe in the app (App Store, Google Play).', active: 'Family subscription active', trialLeft: '{n} days of free trial left', todayLeft: '{n} more stories today', month: '/ month' },
 };
 const fill = (s: string, n: number) => s.replace('{n}', String(n));
-export const planText = (lang: LangId, k: Key, n = 0) => ({ mo: fill(MO[lang][k], n), ko: fill(KO[k], n) });
+export const planText = (lang: LangId | 'ko', k: Key, n = 0) => ({ mo: fill(lang === 'ko' ? KO[k] : MO[lang][k], n), ko: fill(KO[k], n) });
 
 /** A small grown-up check before anything about payment: pick the answer to a multiplication. */
 function ParentGate({ onPass, onCancel }: { onPass: () => void; onCancel: () => void }) {
@@ -73,7 +73,7 @@ export function SubscribePanel() {
     return (
       <section className="pcard sub-card on">
         <h2 className="ph"><span lang={p.lang}>{a.mo}</span></h2>
-        {plan.sub.until && <p className="pnote" lang={p.lang}>{g(p.lang, 'nextRenewal', { d: new Date(plan.sub.until).toLocaleDateString(LOCALE[p.lang]) })}</p>}
+        {plan.sub.until && <p className="pnote" lang={p.lang}>{g(p.lang, 'nextRenewal', { d: new Date(plan.sub.until).toLocaleDateString(p.lang === 'ko' ? 'ko-KR' : LOCALE[p.lang]) })}</p>}
       </section>
     );
   }

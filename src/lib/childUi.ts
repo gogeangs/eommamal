@@ -17,7 +17,14 @@ const TERMS: Record<LangId,Terms> = {
   zh:{books:'故事',play:'游戏',words:'我的词语',next:'下一步',back:'返回',listen:'听一听',retry:'再试一次',hint:'提示',choose:'选图片',write:'仔细听，完成这个词。',wellDone:'真棒！',home:'故事',continue:'继续阅读',newStories:'更多故事',parent:'家长专区',settings:'设置',trace:"描红",dictation:"听写",storyPrompt:"今天读什么故事？",sentence:'听写句子',quit:'退出',listenAgain:'再听一次',erase:'删除',clear:'全部删除',check:'检查',readAgain:'从头再读',showMe:'看笔顺',finish:'读完了',trial:'免费试用',member:'会员',active:'已开通',notYet:'未开通',ended:'已结束',subscribe:'去订阅',prev:'上一页',emptyWords:"去认识新词语吧？\n从“游戏”开始！",progressShort:"孩子的记录",progressTab:"学习记录",appName:"用妈妈的语言读绘本",tagCulture:"文化对比",tagFolk:"韩国民间故事",tagLife:"幼儿园和学校",tagLater:"明天再读",language:"语言",soon:"即将推出",cultureStories:"韩国文化故事"},
   en:{books:'Stories',play:'Play',words:'My words',next:'Next',back:'Back',listen:'Listen',retry:'Try again',hint:'Hint',choose:'Pick a picture',write:'Listen and spell the word.',wellDone:'Great job!',home:'Stories',continue:'Keep reading',newStories:'More stories',parent:'For parents',settings:'Settings',trace:"Trace",dictation:"Listen and spell",storyPrompt:"Which story today?",sentence:'Listen and write',quit:'Quit',listenAgain:'Listen again',erase:'Erase',clear:'Clear',check:'Check',readAgain:'Read again',showMe:'Show me',finish:'Done',trial:'Free trial',member:'Membership',active:'Active',notYet:'Not yet',ended:'Ended',subscribe:'Subscribe',prev:'Back',emptyWords:"Shall we go meet some words?\nStart in Play!",progressShort:"Child's progress",progressTab:"Progress",appName:"Picture books in Mom's language",tagCulture:"Culture compare",tagFolk:"Korean folk tale",tagLife:"Kindergarten & school",tagLater:"Read tomorrow",language:"Language",soon:"Coming soon",cultureStories:"Korean culture stories"}
 };
-export const t = (lang:LangId,key:keyof Terms) => TERMS[lang][key];
+const KO: Terms = {
+  books:'책장',play:'낱말 놀이',words:'내 낱말',next:'다음',back:'뒤로',listen:'듣기',retry:'다시 해 봐요',hint:'그림 보기',choose:'그림을 골라요',write:'잘 듣고 써 봐요',wellDone:'잘했어요!',
+  home:'책장',continue:'이어 읽기',newStories:'다른 이야기',parent:'보호자',settings:'설정',trace:'따라 쓰기',dictation:'받아쓰기',storyPrompt:'오늘은 어떤 이야기를 읽을까요?',sentence:'문장 받아쓰기',
+  quit:'그만하기',listenAgain:'다시 듣기',erase:'지우기',clear:'모두 지우기',check:'확인',readAgain:'다시 읽기',showMe:'시범 보기',finish:'완료',
+  trial:'무료 체험',member:'회원',active:'이용 중',notYet:'시작 전',ended:'종료',subscribe:'구독하기',prev:'이전',emptyWords:'놀이에서 낱말을 만나 봐요!',
+  progressShort:'학습 기록',progressTab:'학습 기록',appName:'엄마말 그림책',tagCulture:'한국 문화',tagFolk:'전래동화',tagLife:'유치원과 학교',tagLater:'내일 읽기',language:'언어',soon:'준비 중',cultureStories:'한국 문화 이야기',
+};
+export const t = (lang:LangId | 'ko',key:keyof Terms) => (lang === 'ko' ? KO : TERMS[lang])[key];
 
 /** For the translation review screen (read and patched there). */
 export const CHILD_TERMS = TERMS;

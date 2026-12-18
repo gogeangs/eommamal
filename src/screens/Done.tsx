@@ -9,6 +9,7 @@ import { useNav } from '../nav';
 function CultureCard({ storyId }: { storyId: string }) {
   const { p } = useProgress();
   const set = CULTURE[storyId];
+  if (p.lang === 'ko') return <section className="culture"><p lang="ko">{set.askKo}</p></section>;
   const c = set.cards[p.lang];
   const tts = langById(p.lang).tts;
   const read = () => {
@@ -74,7 +75,7 @@ export function Done({ storyId }: { storyId: string }) {
             <button key={x.view} className={`next-card${i === 0 ? ' main' : ''}`} onClick={() => nav({ view: x.view, story: st.id })}>
               <Illus name={`act-${x.view}`} className="" />
               <b lang={p.lang}>{t(p.lang, x.term)}</b>
-              <span>{x.name} · {i + 1}단계</span>
+              <span>{p.lang !== 'ko' && x.name + ' · '}{i + 1}단계</span>
             </button>
           ))}
         </div>

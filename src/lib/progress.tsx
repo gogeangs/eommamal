@@ -19,7 +19,7 @@ export type WriteMode = 'blocks' | 'keys';
 
 export interface Progress {
   resetAt: number;
-  lang: LangId;
+  lang: LangId | 'ko';
   langChosen: boolean; // false until the family picks their language once
   mode: ReadMode;
   scope: string;
@@ -127,6 +127,12 @@ export function ProgressProvider({ children, uid }: { children: ReactNode; uid: 
     return loadProfiles(store).some((x) => x.id === id) ? id : 'p1';
   });
   const [p, setP] = useState<Progress>(() => load(store, pid));
+
+  // Only the splash language is device-wide, before authentication is available.
+  useEffect(() => {
+    if (!p.langChosen) return;
+    try { localStorage.setItem('emb-splash-language', JSON.stringify(p.lang)); } catch { /* optional */ }
+  }, [p.lang, p.langChosen]);
 
   const saveProfiles = (list: Profile[]) => { writeKey(`${ROOT}profiles`, list); setProfiles(list); };
 
@@ -236,5 +242,5 @@ export function useProgress() {
 
 /** Display name for a child; the first child may have no name yet. */
 /** A child's name, or "Child 2" in the family's language when no name was given (grown-ups never see Korean). */
-export const childName = (pr: Profile, i: number, lang?: LangId) =>
+export const childName = (pr: Profile, i: number, lang?: LangId | 'ko') =>
   pr.name.trim() || (lang ? g(lang, 'childN', { n: i + 1 }) : `${i + 1}`);

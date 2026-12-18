@@ -80,7 +80,7 @@ export function Dictation({ storyId }: { storyId: string }) {
       if (miss === 0 && !hint) { setStars((s) => s + 1); hit(r.w); }
       addWord('written', r.w);
       addWord('learned', r.w);
-      setMsg(`${word} · ${V[r.w][p.lang]} — ${ui.ok}`);
+      setMsg(`${word}${p.lang === 'ko' ? '' : ' · ' + V[r.w][p.lang]} — ${ui.ok}`);
       sayKo(word);
       setTimeout(next, 1400);
     } else {

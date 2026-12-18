@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../lib/childUi';
-import { ALL_WORDS, LANGS, STORIES, UI, type LangId, type Story } from '../content';
+import { ALL_WORDS, READING_LANGS as LANGS, STORIES, UI, type LangId, type Story } from '../content';
 import { storySub } from '../content/storySubs';
 import { Bi, Chevron, ChevronRight, Illus, Scene, Tile, WordCard } from '../components/ui';
 import { childName, useProgress } from '../lib/progress';
@@ -31,7 +31,19 @@ function LanguageSheet({ welcome, onClose }: { welcome: boolean; onClose: () => 
     // First run: always start on the bookshelf, whatever tab the link pointed at.
     if (welcome) nav({ view: 'home', tab: 'books' }, { replace: true });
   };
-  const pick = (id: LangId) => {
+  const pick = (id: LangId | 'ko') => {
+    if (id === 'ko') {
+      set('lang', 'ko');
+      set('mode', 'ko');
+      set('parentLang', '');
+      set('target', 'ko');
+      set('langChosen', true);
+      finish();
+      return;
+    }
+    if (p.lang === 'ko') {
+      set('mode', 'both');
+    }
     set('lang', id);
     if (welcome) { setStep('learn'); return; }
     set('langChosen', true);
@@ -65,30 +77,29 @@ function LanguageSheet({ welcome, onClose }: { welcome: boolean; onClose: () => 
         {welcome ? (
           <>
             <Illus name="welcome" className="illus welcome-art" />
-            {/* Before a language is chosen we can't know it yet, so the welcome is in English. */}
-            <p className="sheet-kicker" lang="en">{g('en', 'welcomeKicker')}</p>
-            <h2 id="lang-title" lang="en">{g('en', 'welcomeTitle')}</h2>
-            <p className="lead" lang="en">{g('en', 'welcomeLead')}</p>
+            <p className="sheet-kicker" lang="ko">엄마말 그림책</p>
+            <h2 id="lang-title" lang="ko">어떤 말로 읽을까요?</h2>
+            <p className="lead" lang="en">Choose a language to read in.</p>
           </>
         ) : (
           <h2 id="lang-title" lang={p.lang}>{g(p.lang, 'changeLang')}</h2>
         )}
         <div className="lang-list">
           {LANGS.map((l) => (
-            <button key={l.id} className="lang-opt" aria-pressed={p.langChosen && l.id === p.lang} onClick={() => pick(l.id)}>
+            <button key={l.id} className={l.id === 'ko' ? 'lang-opt korean-choice' : 'lang-opt'} aria-pressed={p.langChosen && l.id === p.lang} onClick={() => pick(l.id)}>
               <b lang={l.id}>{l.name}</b>
-              <span lang="ko">{l.ko}</span>
+              {l.id === 'ko' ? <span lang="en">Korean</span> : <span lang="ko">{l.ko}</span>}
             </button>
           ))}
         </div>
         {!welcome && <section className="parent-settings" lang={p.lang}>
           <h3>{g(p.lang, 'parentSettings')}</h3>
           <p>{g(p.lang, 'settingsLead')}</p>
-          <div className="seg parent-setting-row" role="group" aria-label={g(p.lang, 'readingView')}>
+          {p.lang !== 'ko' && <div className="seg parent-setting-row" role="group" aria-label={g(p.lang, 'readingView')}>
             <button aria-pressed={p.mode === 'both'} onClick={() => set('mode','both')}>{g(p.lang, 'modeBoth')}</button>
             <button aria-pressed={p.mode === 'mo'} onClick={() => set('mode','mo')}>{g(p.lang, 'modeMo')}</button>
             <button aria-pressed={p.mode === 'ko'} onClick={() => set('mode','ko')}>{g(p.lang, 'modeKo')}</button>
-          </div>
+          </div>}
           <div className="seg parent-setting-row" role="group" aria-label={g(p.lang, 'textSize')}>
             <button aria-pressed={p.textSize === 'm'} onClick={() => set('textSize','m')}>{g(p.lang, 'sizeM')}</button>
             <button aria-pressed={p.textSize === 'l'} onClick={() => set('textSize','l')}>{g(p.lang, 'sizeL')}</button>
@@ -97,7 +108,7 @@ function LanguageSheet({ welcome, onClose }: { welcome: boolean; onClose: () => 
             <button aria-pressed={p.dictMode === 'blocks'} onClick={() => set('dictMode','blocks')}>{g(p.lang, 'dictBlocks')}</button>
             <button aria-pressed={p.dictMode === 'keys'} onClick={() => set('dictMode','keys')}>{g(p.lang, 'dictKeys')}</button>
           </div>
-          <div className="seg parent-setting-row" role="group" aria-label={g(p.lang, 'learns')}>
+          {p.lang !== 'ko' && <><div className="seg parent-setting-row" role="group" aria-label={g(p.lang, 'learns')}>
             <button aria-pressed={p.target === 'ko'} onClick={() => set('target','ko')}>{g(p.lang, 'learnKo')}</button>
             <button aria-pressed={p.target === 'home'} onClick={() => set('target','home')}>{LANGS.find((l) => l.id === p.lang)!.name}</button>
           </div>
@@ -107,7 +118,7 @@ function LanguageSheet({ welcome, onClose }: { welcome: boolean; onClose: () => 
             <button aria-pressed={p.parentLang === 'ko'} onClick={() => set('parentLang','ko')}>한국어</button>
           </div>
           <p className="parent-tip">{g(p.lang, 'parentLanguage')}</p>
-          <p className="parent-tip">{g(p.lang, 'readTip')}</p>
+          <p className="parent-tip">{g(p.lang, 'readTip')}</p></>}
         </section>}
         {!welcome && <button className="play sheet-close" lang={p.lang} onClick={onClose}>{g(p.lang, 'close')}</button>}
       </div>
@@ -198,7 +209,7 @@ function BookCard({ s }: { s: Story }) {
               </span>
             )}
             <b lang={p.lang}>{s.title[p.lang]}</b>
-            <span className="book-ko" lang="ko">{s.title.ko}</span>
+            {p.lang !== 'ko' && <span className="book-ko" lang="ko">{s.title.ko}</span>}
             {(() => { const d = storySub(s, p.lang); return <span className="book-sub" lang={d.lang}>{d.text}</span>; })()}
             <span className="book-progress" aria-label={`${pct}% 읽었어요`}>
               <span className="mini-bar"><i style={{ width: `${pct}%` }} /></span>
@@ -223,7 +234,7 @@ function Hero() {
     <section className="hero" aria-label="엄마말 그림책">
       <div className="hero-text">
         <h1 lang={p.lang}>{t(p.lang, 'storyPrompt')}</h1>
-        <p className="lead hero-ko" lang="ko">오늘은 어떤 이야기를 읽을까요?</p>
+        {p.lang !== 'ko' && <p className="lead hero-ko" lang="ko">오늘은 어떤 이야기를 읽을까요?</p>}
       </div>
       <Illus name="hero-star" className="hero-art" />
     </section>
@@ -282,7 +293,7 @@ function StudyTab() {
                 <span className="act-text">
                   <small>{i + 1}단계 · {a.step}</small>
                   <b>{t(p.lang, a.view === 'quiz' ? 'play' : a.view === 'trace' ? 'trace' : a.view === 'dict' ? 'dictation' : 'sentence')}</b>
-                  <span>{a.name}</span>
+                  {p.lang !== 'ko' && <span>{a.name}</span>}
                 </span>
                 <ChevronRight className="go-arrow" />
               </button>
@@ -429,8 +440,8 @@ export function Home({ tab }: { tab: HomeTab }) {
       <header className={`home-head${tab === 'books' ? ' on-hero' : ''}`}>
         {tab === 'books' && <FitLine className="hero-kicker" lang={p.lang} text={t(p.lang, 'appName')} />}
         {tab !== 'books' && <div>
-          <h1 lang={p.lang}>{t(p.lang, TAB_TERM[tab])}</h1>
-          <p className="lead tab-sub" lang="ko">{title}</p>
+          <h1 lang={p.lang}>{p.lang === 'ko' ? title : t(p.lang, TAB_TERM[tab])}</h1>
+          {p.lang !== 'ko' && <p className="lead tab-sub" lang="ko">{title}</p>}
         </div>}
         <div className="home-actions">
         {profiles.length > 1 && (
@@ -452,7 +463,7 @@ export function Home({ tab }: { tab: HomeTab }) {
       {tab === 'progress' && <Parent embedded />}
       {tab === 'settings' && <SettingsTab onLanguage={() => setSheet(true)} />}
 
-      <details className="parent-footer" lang={p.lang}><summary><span>{g(p.lang, 'guide')}</span><Chevron /></summary><p>{g(p.lang, 'readTip')}</p><footer className="home-foot">
+      <details className="parent-footer" lang={p.lang}><summary><span>{g(p.lang, 'guide')}</span><Chevron /></summary><p>{p.lang === 'ko' ? '그림을 누르면 이야기를 들을 수 있어요. 다른 언어는 화면 위의 언어 버튼에서 선택하세요.' : g(p.lang, 'readTip')}</p><footer className="home-foot">
         <span>{g(p.lang, 'footNote')}</span>
         <div className="foot-links">
           <button className="foot-link" onClick={() => nav({ view: 'contact' })}>{g(p.lang, 'contact')}<Chevron /></button>
@@ -465,7 +476,7 @@ export function Home({ tab }: { tab: HomeTab }) {
         {TABS.map((item) => (
           <button key={item.id} aria-current={tab === item.id ? 'page' : undefined} onClick={() => nav({ view: 'home', tab: item.id })}>
             <span className="tab-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={item.icon} /></svg></span>
-            <span className="tab-label" lang={p.lang}>{t(p.lang, TAB_TERM[item.id])}</span>
+            <span className="tab-label" lang={p.lang}>{p.lang === 'ko' ? item.label : t(p.lang, TAB_TERM[item.id])}</span>
           </button>
         ))}
       </nav>

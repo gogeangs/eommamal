@@ -15,6 +15,7 @@ import { t } from '../lib/childUi';
  */
 export function Bi({ mo, ko, row = false }: { mo: ReactNode; ko: ReactNode; row?: boolean }) {
   const { p } = useProgress();
+  if (p.lang === 'ko') return <span className="bi" lang="ko"><span>{ko}</span></span>;
   return (
     <span className={`bi${row ? ' row' : ''}`}>
       <span lang={p.lang}>{mo}</span>
@@ -82,7 +83,7 @@ export function useSayWord() {
   return (id: string) => {
     const tts = langById(p.lang).tts;
     const items = [{ text: V[id].ko, lang: 'ko-KR', rate: 0.7 }];
-    const loan = KOREAN_LOANWORDS[id]?.includes(p.lang);
+    const loan = p.lang === 'ko' || KOREAN_LOANWORDS[id]?.includes(p.lang);
     if (!loan) items.push({ text: V[id][p.lang], lang: tts, rate: 0.85 });
     speak(items);
   };
@@ -103,7 +104,7 @@ export function WordCard({ id }: { id: string }) {
           </>
         )}
       </b>
-      <span lang={p.lang}>{V[id][p.lang]}</span>
+      {p.lang !== 'ko' && <span lang={p.lang}>{V[id][p.lang]}</span>}
     </button>
   );
 }

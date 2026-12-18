@@ -38,12 +38,13 @@
     <script>
       (function () {
         var NAME = {
-          en: 'Picture books<br>in Mom’s language', ru: 'Книжки<br>на мамином языке', mn: 'Ээжийн хэлний<br>зурагт ном',
+          ko: '엄마말 그림책', en: 'Picture books<br>in Mom’s language', ru: 'Книжки<br>на мамином языке', mn: 'Ээжийн хэлний<br>зурагт ном',
           vi: 'Truyện tranh<br>bằng tiếng mẹ', uz: 'Ona tilidagi<br>rasmli kitoblar', zh: '妈妈话绘本'
         };
         try {
-          var raw = localStorage.getItem('emb-lang'); var lang = raw ? JSON.parse(raw) : 'en';
-          if (!NAME[lang]) lang = 'en';
+          var raw = localStorage.getItem('emb-splash-language') || localStorage.getItem('emb-lang');
+          var lang = raw ? JSON.parse(raw) : 'ko';
+          if (!Object.prototype.hasOwnProperty.call(NAME, lang)) lang = 'ko';
           var el = document.getElementById('splash-name'); el.innerHTML = NAME[lang]; el.lang = lang;
         } catch (e) {}
       })();

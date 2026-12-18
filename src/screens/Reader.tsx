@@ -52,8 +52,8 @@ function StoryReader({ storyId }: { storyId: string }) {
   const ui = UI[p.lang];
   const pg = st.pages[page];
   const last = page === st.pages.length - 1;
-  const showMother = p.mode !== 'ko';
-  const showKorean = p.mode !== 'mo';
+  const showMother = p.lang !== 'ko' && p.mode !== 'ko';
+  const showKorean = p.lang === 'ko' || p.mode !== 'mo';
 
   const moToks = useMemo(() => tokenize(pg[p.lang]), [pg, p.lang]);
   const koToks = useMemo(() => tokenize(pg.ko), [pg]);
@@ -130,16 +130,16 @@ function StoryReader({ storyId }: { storyId: string }) {
           >
             A<span>{big ? '−' : '+'}</span>
           </button>
-          <div className="seg" role="group" aria-label={g(p.lang, 'readingView')}>
+          {p.lang !== 'ko' && <div className="seg" role="group" aria-label={g(p.lang, 'readingView')}>
             <button aria-pressed={p.mode === 'both'} onClick={() => setMode('both')}>{g(p.lang, 'together')}</button>
             <button aria-pressed={p.mode === 'mo'} onClick={() => setMode('mo')}>{lang.name}</button>
             <button aria-pressed={p.mode === 'ko'} onClick={() => setMode('ko')}>{g(p.lang, 'korean')}</button>
-          </div>
+          </div>}
         </div>
       </div>}
       <div className={`reader-head${page > 0 ? ' reader-small-heading' : ''}`}>
         <h2 lang={p.lang}>{st.title[p.lang]}</h2>
-        <p className="lead" style={{ margin: '2px 0 0' }}>{st.title.ko}</p>
+        {p.lang !== 'ko' && <p className="lead" style={{ margin: '2px 0 0' }}>{st.title.ko}</p>}
       </div>
 
       <button
@@ -167,7 +167,7 @@ function StoryReader({ storyId }: { storyId: string }) {
       </button>
 
       <div className={`text${big ? ' big' : ''}`}>
-        {showMother && !motherVoice && voicesLoaded() && !hideNoVoice && (
+        {p.lang !== 'ko' && showMother && !motherVoice && voicesLoaded() && !hideNoVoice && (
           <div className="novoice" role="note">
             <span className="novoice-ico" aria-hidden="true">
               <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4Z" /><path d="m17 9 5 5m0-5-5 5" fill="none" /></svg>
@@ -210,7 +210,7 @@ function StoryReader({ storyId }: { storyId: string }) {
               <Tile id={id} />
               <span>
                 <b>{V[id].ko}</b>
-                <small lang={p.lang}>{V[id][p.lang]}</small>
+                {p.lang !== 'ko' && <small lang={p.lang}>{V[id][p.lang]}</small>}
               </span>
             </button>
           ))}

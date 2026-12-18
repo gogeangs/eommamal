@@ -56,8 +56,8 @@ const SUBS: Record<string, Record<LangId, string>> = {
 /** Category names that already appear as a tag; dropped from a Korean fallback line ("… · 한국 전래 동화"). */
 const TAG_WORDS = ['한국 전래 동화', '문화 비교 카드', '유치원·학교 생활'];
 
-export function storySub(s: Story, lang: LangId) {
-  const mo = SUBS[s.id]?.[lang];
+export function storySub(s: Story, lang: LangId | 'ko') {
+  const mo = lang !== 'ko' && SUBS[s.id]?.[lang];
   if (mo) return { text: mo, lang };
   let ko = s.sub;
   for (const w of TAG_WORDS) ko = ko.replace(new RegExp(`\\s*·\\s*${w}`), '');

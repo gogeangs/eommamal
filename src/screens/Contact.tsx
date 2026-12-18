@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LANGS } from '../content';
+import { READING_LANGS as LANGS } from '../content';
 import { TopBar } from '../components/ui';
 import { useProgress } from '../lib/progress';
 import { ct } from '../lib/contactUi';

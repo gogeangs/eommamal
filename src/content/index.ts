@@ -1,7 +1,10 @@
-import { STORIES, V, ICON, UI, LANGS, CULTURE } from './data.js';
+import { STORIES, V, ICON, UI as translatedUI, LANGS, CULTURE } from './data.js';
 import type { LangId, Story } from './types';
 
-export { STORIES, V, ICON, UI, LANGS, CULTURE };
+export { STORIES, V, ICON, LANGS, CULTURE };
+// Korean is the source language, never a seventh translation/review target.
+export const READING_LANGS = [{ id: 'ko', name: '한국어', ko: '한국어', tts: 'ko-KR' } as const, ...LANGS];
+export const UI = { ...translatedUI, ko: { read: '읽기', listen: '듣기', stop: '멈추기', lp: '듣고 그림을 골라요', sp: '낱말을 골라요', sph: '낱말을 골라요', ok: '잘했어요!' } };
 export type { LangId, Story };
 
 /** Every vocabulary id, in the order the word book shows them. */
@@ -77,7 +80,7 @@ export const NO_VOICE: Record<LangId, string> = {
   en: 'This phone has no English reading voice. Please read this line to your child!',
 };
 
-export const langById = (id: LangId) => LANGS.find((l) => l.id === id)!;
+export const langById = (id: LangId | 'ko') => READING_LANGS.find((l) => l.id === id)!;
 
 /** Finished word icons under public/images/words, with the light tile color each sits on. */
 export const WORD_ART: Record<string, string> = {

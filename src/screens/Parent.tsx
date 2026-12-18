@@ -21,7 +21,7 @@ export function Avatar({ pr, size = 40 }: { pr: Profile; size?: number }) {
 }
 
 /** Heading in the family's language (grown-up screens are never in Korean). */
-function H({ lang, k, n }: { lang: LangId; k: Parameters<typeof pt>[1]; n?: string }) {
+function H({ lang, k, n }: { lang: LangId | 'ko'; k: Parameters<typeof pt>[1]; n?: string }) {
   return (
     <h2 className="ph">
       <span lang={lang}>{pt(lang, k)}{n && <em> {n}</em>}</span>
@@ -29,8 +29,8 @@ function H({ lang, k, n }: { lang: LangId; k: Parameters<typeof pt>[1]; n?: stri
   );
 }
 
-function lastWeek(lang: LangId) {
-  const day = new Intl.DateTimeFormat(grownKorean() ? 'ko-KR' : LOCALE[lang], { weekday: 'short' });
+function lastWeek(lang: LangId | 'ko') {
+  const day = new Intl.DateTimeFormat(lang === 'ko' || grownKorean() ? 'ko-KR' : LOCALE[lang], { weekday: 'short' });
   const out: { key: string; label: string; today: boolean }[] = [];
   for (let i = 6; i >= 0; i--) {
     const d = new Date();
@@ -202,7 +202,7 @@ export function Parent({ embedded = false }: { embedded?: boolean } = {}) {
                 <Scene page={s.pages[0]} className="pthumb" />
                 <div>
                   <b lang={lang}>{s.title[lang]}</b>
-                  <span lang="ko">{s.title.ko}</span>
+                  {lang !== 'ko' && <span lang="ko">{s.title.ko}</span>}
                   <span className="pmeta" lang={lang}>
                     <em className={`pst ${state}`}>{pt(lang, state)}{state === 'reading' ? ` · ${g(lang, 'pages', { a: at + 1, b: s.pages.length })}` : ''}</em>
                     {p.quizStars[s.id] ? <em>{t(lang, 'play')} ★{p.quizStars[s.id]}</em> : null}
@@ -220,7 +220,7 @@ export function Parent({ embedded = false }: { embedded?: boolean } = {}) {
           <summary lang={lang}>{pt(lang, 'learnedList')} ({learned.length})</summary>
           <ul className="learned-list">
             {learned.map((id) => (
-              <li key={id}><b>{V[id].ko}</b><span lang={lang}>{V[id][lang]}</span>{p.written.includes(id) && <em>✎</em>}</li>
+              <li key={id}><b>{V[id].ko}</b>{lang !== 'ko' && <span lang={lang}>{V[id][lang]}</span>}{p.written.includes(id) && <em>✎</em>}</li>
             ))}
           </ul>
         </details>

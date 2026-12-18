@@ -101,7 +101,7 @@ export function Quiz({ storyId }: { storyId: string }) {
             <p className="qtitle"><Bi mo={home ? ui.sph : ui.sp} ko={home ? '낱말을 골라요' : '한국어 낱말을 골라요'} /></p>
             <div className="qpic">
               <Tile id={r.w} />
-              <b lang={home ? 'ko' : p.lang}>{helper(r.w)}</b>
+              {p.lang !== 'ko' && <b lang={home ? 'ko' : p.lang}>{helper(r.w)}</b>}
             </div>
           </>
         )}
@@ -120,7 +120,7 @@ export function Quiz({ storyId }: { storyId: string }) {
         ))}
       </div>
       <p className="fb" aria-live="polite">
-        {right ? `${word(r.w)} · ${helper(r.w)} — ${t(p.lang,'wellDone')}` : wrong.length ? `${t(p.lang,'retry')} · 다시 들어 보고 골라 볼까요?` : ''}
+        {right ? `${word(r.w)}${p.lang === 'ko' ? '' : ' · ' + helper(r.w)} — ${t(p.lang,'wellDone')}` : wrong.length ? `${t(p.lang,'retry')} · 다시 들어 보고 골라 볼까요?` : ''}
       </p>
       {readyNext && <button className="play next-round" onClick={() => {setI(x=>x+1);setTried(false);setWrong([]);setRight(null);setReadyNext(false);}}><Bi mo={t(p.lang,'next')} ko="다음" /><span className="ico" aria-hidden="true">▶</span></button>}
     </>
