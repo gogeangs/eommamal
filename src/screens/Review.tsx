@@ -1,7 +1,7 @@
 // Translation review: a native speaker reads every text of one language next to the Korean original,
 // fixes typos and marks each line as checked. Corrections apply live on this device as a preview and are
 // saved to the server (reviewers and admins), or handed over as a file when there is no server.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LANGS, type LangId } from '../content';
 import { GROUPS, entries, koOf, shippedText, type Entry, type Group } from '../content/i18n';
 import { LANG_IDS, type Pack, type ReviewMark } from '../content/pack';
@@ -55,6 +55,8 @@ export function Review() {
   const [q, setQ] = useState('');
   const [name, setName] = useState(() => load<string>(NAME_KEY, ''));
   const [draft, setDraft] = useState<Draft>(() => load<Draft>(DRAFT_KEY, { text: {}, review: {} }));
+  const saveDialog = useRef<HTMLDialogElement>(null);
+  const [reportError, setReportError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [, bump] = useState(0);
@@ -69,9 +71,9 @@ export function Review() {
       if (!data[lang]) setLang(LANG_IDS.find(l => data[l])!);
       setFilter('ai');
       setQ('');
-      setNotice('');
+      setReportError('');
     } catch {
-      setNotice('검사 보고서를 읽지 못했어요. 검사 결과 파일을 확인해 주세요.');
+      setReportError('검사 보고서를 읽지 못했어요. 검사 결과 파일을 확인해 주세요.');
     }
   }
 
@@ -152,7 +154,13 @@ export function Review() {
     }));
   };
   const setMark = (e: Entry, m: ReviewMark | null) =>
-    setDraft((d) => ({ ...d, review: { ...d.review, [lang]: { ...(d.review[lang] ?? {}), [e.key]: m } } }));
+    setDraft((d) => {
+      const marks = { ...d.review[lang] };
+      // A null mark is needed only to clear a previously published review.
+      if (!m && !pubMarks[e.key]) delete marks[e.key];
+      else marks[e.key] = m;
+      return { ...d, review: { ...d.review, [lang]: marks } };
+    });
   const revert = (e: Entry) => {
     const orig = shippedText(e.key, lang);
     if (orig == null) return;
@@ -246,7 +254,10 @@ export function Review() {
         <button className="btn2 small" onClick={() => nav({ view: 'home' })}>앱에서 보기</button>
       </div>
       <header>
-        <h1>번역 검수</h1>
+        <div className="review-heading">
+          <h1>번역 검수</h1>
+          <button className="btn2 small" aria-haspopup="dialog" onClick={() => saveDialog.current?.showModal()}>저장·파일 관리</button>
+        </div>
         <p className="lead">한국어 원문과 비교해 오타를 고치고, 확인한 줄은 ✓를 눌러 주세요. 고친 글은 이 기기에서 바로 앱에 보여요.</p>
       </header>
 
@@ -283,6 +294,7 @@ export function Review() {
           </label>
           {reports && <button className="btn2 small" onClick={() => { setReports(null); setFilter('all'); }}>보고서 닫기</button>}
         </div>
+        {reportError && <p className="admin-note warn" role="alert">{reportError}</p>}
         {reports && !qa && <p>이 언어의 검사 결과가 없습니다.</p>}
         {qa && (
           <p className="qa-summary">
@@ -370,26 +382,39 @@ export function Review() {
         {!shown.length && <li className="admin-note">해당하는 글이 없어요</li>}
       </ol>
 
-      <section className="admin-card stack review-save">
-        <p className="k"><b>저장하지 않은 변경 {pending}개</b></p>
-        {canServer ? (
-          <button className="play" disabled={busy || !pending} onClick={saveServer}>{busy ? '저장 중…' : `서버에 저장 (${langName.ko})`}</button>
-        ) : acc.enabled && !acc.email ? (
-          <div className="stack"><p className="k">검수자 계정으로 로그인하면 서버에 바로 저장돼요.</p><AccountPanel compact /></div>
-        ) : acc.enabled && acc.email ? (
-          <p className="admin-note">{acc.email} 계정은 {langName.ko} 검수 권한이 없어요. 아래 파일로 보내 주세요.</p>
-        ) : null}
-        <button className="btn2" disabled={!pending} onClick={exportFile}>검수 파일 내려받기</button>
-        {acc.isAdmin || !acc.enabled ? (
-          <>
-            <label className="btn2 file-btn">검수 파일 불러오기
-              <input type="file" accept=".json" onChange={(ev) => { const f = ev.target.files?.[0]; if (f) void importFile(f); ev.target.value = ''; }} />
-            </label>
-            {!canServer && <button className="btn2" disabled={!pending} onClick={toAdminDraft}>관리 화면 작업 내용에 넣기 (파일 게시용)</button>}
-          </>
-        ) : null}
-        {notice && <p className="admin-note" role="status">{notice}</p>}
-      </section>
+      {pending > 0 && (
+        <button className="btn2 small review-pending" aria-haspopup="dialog" onClick={() => saveDialog.current?.showModal()}>
+          {busy ? '저장 중…' : `미저장 ${pending}건 · 저장하기`}
+        </button>
+      )}
+      <dialog ref={saveDialog} className="admin-card review-save" aria-labelledby="review-save-title"
+        onClose={() => setNotice('')} onCancel={ev => { if (busy) ev.preventDefault(); }}
+        onClick={ev => { if (!busy && ev.target === ev.currentTarget) ev.currentTarget.close(); }}>
+        <div className="stack">
+          <div className="review-heading">
+            <h2 id="review-save-title">저장·파일 관리</h2>
+            <button className="ghost" disabled={busy} onClick={() => saveDialog.current?.close()}>닫기</button>
+          </div>
+          <p className="k"><b>{langName.ko} · 저장하지 않은 변경 {pending}개</b></p>
+          {canServer ? (
+            <button className="play" disabled={busy || !pending} onClick={saveServer}>{busy ? '저장 중…' : `서버에 저장 (${langName.ko})`}</button>
+          ) : acc.enabled && !acc.email ? (
+            <div className="stack"><p className="k">검수자 계정으로 로그인하면 서버에 바로 저장돼요.</p><AccountPanel compact /></div>
+          ) : acc.enabled && acc.email ? (
+            <p className="admin-note">{acc.email} 계정은 {langName.ko} 검수 권한이 없어요. 아래 파일로 보내 주세요.</p>
+          ) : null}
+          <button className="btn2" disabled={busy || !pending} onClick={exportFile}>검수 파일 내려받기</button>
+          {acc.isAdmin || !acc.enabled ? (
+            <>
+              <label className="btn2 file-btn">검수 파일 불러오기
+                <input type="file" disabled={busy} accept=".json" onChange={(ev) => { const f = ev.target.files?.[0]; if (f) void importFile(f); ev.target.value = ''; }} />
+              </label>
+              {!canServer && <button className="btn2" disabled={!pending} onClick={toAdminDraft}>관리 화면 작업 내용에 넣기 (파일 게시용)</button>}
+            </>
+          ) : null}
+          {notice && <p className="admin-note" role="status">{notice}</p>}
+        </div>
+      </dialog>
     </div>
   );
 }

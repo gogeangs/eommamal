@@ -1200,7 +1200,16 @@ button:not(.no-press):not(:disabled):active{transform:translateY(1px) scale(.97)
 .review-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .review-actions .chip{padding:6px 12px}
 .review-by{color:var(--muted);font-size:.75rem}
-@media (min-width:700px){.review-save{position:sticky;bottom:8px;box-shadow:0 6px 20px rgba(0,0,0,.08)}}
+.review-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.review-heading :is(h1,h2){margin:0}
+.review .review-pending{position:sticky;bottom:max(12px,env(safe-area-inset-bottom));z-index:2;align-self:flex-end;background:var(--ink);color:var(--paper);box-shadow:0 3px 12px #0002}
+.review-item{scroll-margin-bottom:72px}
+.review-save{width:min(440px,92vw);max-height:85dvh;overflow:auto;overscroll-behavior:contain;margin:auto;color:var(--ink);padding:0}
+.review-save>.stack{padding:18px;overflow-wrap:anywhere}
+.review-save::backdrop{background:rgba(20,31,40,.42)}
+.review-save .file-btn{overflow:hidden}
+.review-save .file-btn:focus-within{outline:2px solid var(--leaf)}
+body:has(.review-save[open]){overflow:hidden}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .acc-or{text-align:center}
 
