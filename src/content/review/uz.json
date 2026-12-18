@@ -194,7 +194,7 @@
   "uz:ui.grown.readingView": {"kind":"accepted","ko":"보여 줄 글","en":"What to show","text":"Nimani ko'rsatish","rules":[],"question":""},
   "uz:ui.grown.pictureWords": {"kind":"accepted","ko":"그림 속 낱말","en":"Picture words","text":"Rasmdagi so'zlar","rules":[],"question":""},
   "uz:ui.grown.tapToListen": {"kind":"accepted","ko":"눌러서 들어요","en":"Tap to listen","text":"Bosib tingla","rules":[],"question":""},
-  "uz:ui.grown.noTts": {"kind":"accepted","ko":"이 브라우저에서는 소리 내어 읽기가 안 돼요.","en":"Reading aloud doesn't work in this browser.","text":"Bu brauzerda ovoz chiqarib o'qib bo'lmaydi.","rules":[],"question":""},
+  "uz:ui.grown.noTts": {"kind":"revised","ko":"이 음성을 재생하지 못했어요. 듣기를 다시 눌러 보세요.","en":"This voice couldn’t play. Tap to try again.","text":"Bu ovozni ijro etib bo'lmadi. Qayta urinish uchun bosing.","rules":["spell|사전에 없는 표기 · Check spelling: bosing"],"question":""},
   "uz:ui.grown.momReads": {"kind":"accepted","ko":"우리 집 말은 소리 내어 읽어 주세요. 한국어만 소리로 읽어 줘요.","en":"Please read your language aloud. Only the Korean is read by voice.","text":"O'z tilingizdagi qismni ovoz chiqarib o'qib bering. Faqat koreyscha ovozda o'qiladi.","rules":[],"question":""},
   "uz:ui.grown.page": {"kind":"accepted","ko":"{a} / {b}쪽","en":"Page {a} of {b}","text":"{b} sahifadan {a}","rules":[],"question":""},
   "uz:ui.grown.today": {"kind":"accepted","ko":"오늘","en":"Today","text":"Bugun","rules":[],"question":""},
@@ -291,5 +291,7 @@
   "uz:ui.contact.to": {"kind":"accepted","ko":"받는 곳","en":"Send to","text":"Qabul qiluvchi","rules":[],"question":""},
   "uz:ui.contact.copyAddr": {"kind":"accepted","ko":"주소 복사","en":"Copy address","text":"Manzilni nusxalash","rules":[],"question":""},
   "uz:ui.contact.addrCopied": {"kind":"accepted","ko":"이메일 주소를 복사했어요.","en":"Email address copied.","text":"Manzil nusxalandi.","rules":[],"question":""},
-  "uz:ui.contact.note": {"kind":"accepted","ko":"주식회사 프로젝트서티즈 · 보내 주신 내용은 답변과 서비스 개선에만 써요.","en":"Project30s Inc. · We use your message only to reply and to improve the service.","text":"Project30s Inc. · Xabaringiz faqat javob berish va xizmatni yaxshilash uchun ishlatiladi.","rules":[],"question":""}
+  "uz:ui.contact.note": {"kind":"accepted","ko":"주식회사 프로젝트서티즈 · 보내 주신 내용은 답변과 서비스 개선에만 써요.","en":"Project30s Inc. · We use your message only to reply and to improve the service.","text":"Project30s Inc. · Xabaringiz faqat javob berish va xizmatni yaxshilash uchun ishlatiladi.","rules":[],"question":""},
+  "uz:ui.grown.showText": {"kind":"accepted","text":"Matnni ko'rish","en":"Show text","ko":"글자 보기","question":"","rules":[]},
+  "uz:ui.grown.guestRecords": {"kind":"accepted","text":"Mehmon natijalari shu qurilmada qoladi. Har bir hisobning natijalari alohida saqlanadi.","en":"Guest progress stays on this device. Sign in to use your account’s separate records.","ko":"로그인 전 기록은 이 기기에 남아요. 로그인하면 해당 계정의 기록만 보여요.","question":"","rules":[]}
 }

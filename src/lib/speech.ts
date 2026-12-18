@@ -42,83 +42,135 @@ export function onVoicesChanged(f: () => void) {
   return () => { voiceListeners.delete(f); };
 }
 
-export const speechSupported = () => !!synth;
-
-export function pickVoice(code: string): SpeechSynthesisVoice | null {
-  if (!synth) return null;
-  const voices = synth.getVoices();
-  const base = code.split('-')[0].toLowerCase();
-  return (
-    voices.find((v) => v.lang.replace('_', '-') === code) ??
-    voices.find((v) => v.lang.toLowerCase().startsWith(base)) ??
-    null
-  );
+export const speechSupported = () => !!synth && typeof SpeechSynthesisUtterance !== 'undefined';
+const normalize = (s: string) => s.replace(/_/g, '-').toLowerCase();
+function voices() {
+  try { return synth?.getVoices() ?? []; } catch { return []; }
 }
-
+export const voicesLoaded = () => voices().length > 0;
+export function pickVoice(code: string): SpeechSynthesisVoice | null {
+  const wanted = normalize(code);
+  const base = wanted.split('-')[0];
+  const candidates = voices().filter(v => normalize(v.lang || '').split('-')[0] === base);
+  const rank = (v: SpeechSynthesisVoice) => Number(normalize(v.lang) === wanted) + 2 * Number(!!v.localService);
+  return candidates.sort((a,b) => rank(b) - rank(a))[0] ?? null;
+}
 export const hasVoice = (code: string) => !!pickVoice(code);
 
 function clearHighlight() {
-  document.querySelectorAll('.speaking').forEach((e) => e.classList.remove('speaking'));
+  document.querySelectorAll('.speaking').forEach(e => e.classList.remove('speaking'));
 }
 
-/** Speaks items one after another. Returns false when speech is unavailable. */
-let current: (() => void) | null = null;
+type Notice = (failed: SpeechItem | null) => void;
+const notices = new Set<Notice>();
+export function onSpeechNotice(fn: Notice) {
+  notices.add(fn);
+  return () => { notices.delete(fn); };
+}
+const notify = (item: SpeechItem | null) => notices.forEach(fn => fn(item));
+let cancelQueue: (() => void) | undefined;
 
+export function stopSpeaking() {
+  cancelQueue?.();
+  cancelQueue = undefined;
+  try { synth?.cancel(); } catch { /* unavailable */ }
+  clearHighlight();
+  notify(null);
+}
+
+/** Skip unavailable languages, never substitute the device's unrelated default.
+ * Each queue owns its callbacks, including delayed cancel/error events on mobile. */
 export function speak(items: SpeechItem[], onEnd?: () => void): boolean {
-  if (!synth) return false;
-  current?.();
-  synth.cancel();
-  let i = 0;
-  const next = () => {
+  stopSpeaking();
+  if (!synth || !speechSupported() || !items.length) {
+    if (items.length) notify(items[0]);
+    onEnd?.();
+    return false;
+  }
+  const engine = synth;
+  let index = 0;
+  let cancelled = false;
+  let dispose = () => {};
+  const failed = new Set<string>();
+  cancelQueue = () => { cancelled = true; dispose(); };
+  function next() {
+    if (cancelled) return;
     clearHighlight();
-    if (i >= items.length) {
+    while (index < items.length && failed.has(items[index].lang)) index++;
+    if (index >= items.length) {
+      cancelQueue = undefined;
       onEnd?.();
       return;
     }
-    const it = items[i++];
-    const u = new SpeechSynthesisUtterance(it.text);
-    u.lang = it.lang;
-    const v = pickVoice(it.lang);
-    if (v) u.voice = v;
-    u.rate = it.rate ?? 0.85;
-    if (it.highlightId && !it.onWord) document.getElementById(it.highlightId)?.classList.add('speaking');
+    const it = items[index++];
+    const voice = pickVoice(it.lang);
+    if (!voice) {
+      failed.add(it.lang);
+      notify(it);
+      next();
+      return;
+    }
 
-    // Word timing: real boundary events win; otherwise an estimate based on text length.
-    let gotBoundary = false;
-    let timers: number[] = [];
-    const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
-    if (it.onWord) {
-      const starts = wordStarts(it.text);
-      u.onboundary = (e) => {
-        if (e.name && e.name !== 'word') return;
-        if (!gotBoundary) { gotBoundary = true; clearTimers(); }
-        it.onWord!(e.charIndex);
-      };
-      u.onstart = () => {
-        if (gotBoundary) return;
-        const cjk = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(it.text);
-        const msPerChar = (cjk ? 260 : 75) / (u.rate || 1);
+    let settled = false;
+    let boundary = false;
+    const timers: number[] = [];
+    let watchdog: number;
+    function clean() {
+      settled = true;
+      clearTimeout(watchdog);
+      timers.forEach(clearTimeout);
+    }
+    dispose = clean;
+    function finish(error: boolean, timeout = false) {
+      if (cancelled || settled) return;
+      clean();
+      if (timeout) { try { engine.cancel(); } catch { /* unavailable */ } }
+      if (error) { failed.add(it.lang); notify(it); }
+      else it.onDone?.();
+      next();
+    }
+    try {
+      const u = new SpeechSynthesisUtterance(it.text);
+      u.lang = it.lang;
+      u.voice = voice;
+      u.rate = it.rate ?? 0.85;
+      const started = () => {
+        if (cancelled || settled) return;
+        clearTimeout(watchdog);
+        watchdog = window.setTimeout(() => finish(true, true), 8000 + it.text.length * 500 / u.rate);
+        if (it.highlightId) document.getElementById(it.highlightId)?.classList.add('speaking');
+        if (!it.onWord || boundary) return;
+        const starts = wordStarts(it.text);
+        const ms = (/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(it.text) ? 260 : 75) / u.rate;
         let t = 0;
-        starts.forEach((s, k) => {
-          timers.push(window.setTimeout(() => !gotBoundary && it.onWord!(s), t));
-          const end = k + 1 < starts.length ? starts[k + 1] : it.text.length;
-          t += Math.max(1, end - s) * msPerChar + 60;
+        starts.forEach((s,k) => {
+          timers.push(window.setTimeout(() => {
+            if (!settled && !cancelled && !boundary) it.onWord?.(s);
+          }, t));
+          t += Math.max(1, (starts[k+1] ?? it.text.length) - s) * ms + 60;
         });
       };
-    }
-    const finish = () => { clearTimers(); it.onDone?.(); next(); };
-    u.onend = finish;
-    u.onerror = finish;
-    current = clearTimers;
-    synth.speak(u);
-  };
-  next();
+      u.onboundary = e => {
+        if (settled || cancelled || (e.name && e.name !== 'word')) return;
+        if (!boundary) { boundary = true; timers.forEach(clearTimeout); started(); }
+        it.onWord?.(e.charIndex);
+      };
+      u.onstart = started;
+      u.onend = () => finish(false);
+      u.onerror = () => finish(true);
+      watchdog = window.setTimeout(() => finish(true, true), 6000);
+      engine.speak(u);
+    } catch { finish(true); }
+  }
+  if (voicesLoaded()) next();
+  else {
+    // Some engines populate the voice list only after the first request.
+    let waiting = true;
+    const ready = () => { if (waiting && voicesLoaded()) start(); };
+    const off = onVoicesChanged(ready);
+    const timer = window.setTimeout(start, 1500);
+    dispose = () => { waiting = false; off(); clearTimeout(timer); };
+    function start() { if (waiting) { dispose(); next(); } }
+  }
   return true;
-}
-
-export function stopSpeaking() {
-  current?.();
-  current = null;
-  synth?.cancel();
-  clearHighlight();
 }

@@ -1,3 +1,4 @@
+import { familyStore, type FamilyStore } from './familyStore';
 import { g, setGrownKorean } from './grownUi';
 // Learner settings and progress, kept in this browser (localStorage).
 // Several children can share one device: each child (profile) has its own set of keys.
@@ -7,31 +8,11 @@ import type { LangId } from '../content/types';
 
 const ROOT = 'emb-';
 
-function readKey<T>(key: string, fallback: T): T {
-  try {
-    const v = localStorage.getItem(key);
-    return v == null ? fallback : (JSON.parse(v) as T);
-  } catch {
-    return fallback;
-  }
-}
 /** Fired after the app changes stored progress, so account sync can upload it. */
 export const CHANGE_EVENT = 'emb-change';
 /** Fired by account sync after it rewrote stored progress, so the screens reload it. */
 export const RELOAD_EVENT = 'emb-reload';
 const changed = () => { try { window.dispatchEvent(new Event(CHANGE_EVENT)); } catch { /* ignore */ } };
-
-function writeKey(key: string, value: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    /* storage unavailable: keep working in memory */
-  }
-  changed();
-}
-function removeKey(key: string) {
-  try { localStorage.removeItem(key); } catch { /* ignore */ }
-}
 
 export type ReadMode = 'both' | 'mo' | 'ko';
 export type WriteMode = 'blocks' | 'keys';
@@ -99,14 +80,14 @@ const FIRST: Profile = { id: 'p1', name: '', avatar: 'cat' };
 // The first child keeps the original keys (emb-learned …) so existing records carry over.
 export const prefix = (pid: string) => (pid === 'p1' ? ROOT : `${ROOT}${pid}-`);
 
-export function loadProfiles(): Profile[] {
-  const list = readKey<Profile[]>(`${ROOT}profiles`, []);
+export function loadProfiles(store: FamilyStore): Profile[] {
+  const list = store.read<Profile[]>(`${ROOT}profiles`, []);
   return list.length ? list : [FIRST];
 }
 
-export function load(pid: string): Progress {
+export function load(store: FamilyStore, pid: string): Progress {
   const p = { ...DEFAULTS };
-  KEYS.forEach((k) => { (p as Record<string, unknown>)[k] = readKey(prefix(pid) + k, DEFAULTS[k]); });
+  KEYS.forEach((k) => { (p as Record<string, unknown>)[k] = store.read(prefix(pid) + k, DEFAULTS[k]); });
   return p;
 }
 
@@ -137,25 +118,27 @@ interface Ctx {
 
 const ProgressContext = createContext<Ctx | null>(null);
 
-export function ProgressProvider({ children }: { children: ReactNode }) {
-  const [profiles, setProfiles] = useState<Profile[]>(loadProfiles);
+export function ProgressProvider({ children, uid }: { children: ReactNode; uid: string | null }) {
+  const [store] = useState(() => familyStore(uid));
+  const writeKey = (key: string, value: unknown) => { store.put(key, value); changed(); };
+  const [profiles, setProfiles] = useState<Profile[]>(() => loadProfiles(store));
   const [pid, setPid] = useState<string>(() => {
-    const id = readKey<string>(`${ROOT}profile`, 'p1');
-    return loadProfiles().some((x) => x.id === id) ? id : 'p1';
+    const id = store.read<string>(`${ROOT}profile`, 'p1');
+    return loadProfiles(store).some((x) => x.id === id) ? id : 'p1';
   });
-  const [p, setP] = useState<Progress>(() => load(pid));
+  const [p, setP] = useState<Progress>(() => load(store, pid));
 
   const saveProfiles = (list: Profile[]) => { writeKey(`${ROOT}profiles`, list); setProfiles(list); };
 
   // Account sync rewrote storage: read everything again.
   useEffect(() => {
     const onReload = () => {
-      const list = loadProfiles();
-      const id = readKey<string>(`${ROOT}profile`, 'p1');
+      const list = loadProfiles(store);
+      const id = store.read<string>(`${ROOT}profile`, 'p1');
       const cur = list.some((x) => x.id === id) ? id : list[0].id;
       setProfiles(list);
       setPid(cur);
-      setP(load(cur));
+      setP(load(store, cur));
     };
     window.addEventListener(RELOAD_EVENT, onReload);
     return () => window.removeEventListener(RELOAD_EVENT, onReload);
@@ -203,7 +186,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   const switchProfile = useCallback((id: string) => {
     writeKey(`${ROOT}profile`, id);
     setPid(id);
-    setP(load(id));
+    setP(load(store, id));
   }, []);
 
   const addProfile = useCallback((name: string, avatar: string) => {
@@ -218,22 +201,22 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   }, [profiles]);
 
   const clearData = (id: string, keepShared: boolean) =>
-    KEYS.forEach((k) => { if (!(keepShared && SHARED.includes(k))) removeKey(prefix(id) + k); });
+    KEYS.forEach((k) => { if (!(keepShared && SHARED.includes(k))) store.remove(prefix(id) + k); });
 
   const removeProfile = useCallback((id: string) => {
     if (profiles.length < 2) return;
     clearData(id, false);
-    writeKey(`${ROOT}deleted`, [...readKey<string[]>(`${ROOT}deleted`, []), id]); // removed on other devices too
+    writeKey(`${ROOT}deleted`, [...store.read<string[]>(`${ROOT}deleted`, []), id]); // removed on other devices too
     const list = profiles.filter((x) => x.id !== id);
     saveProfiles(list);
     if (id === pid) switchProfile(list[0].id);
   }, [profiles, pid, switchProfile]);
 
   const resetProfile = useCallback((id: string) => {
-    const resetAt = Math.max(Date.now(), load(id).resetAt + 1);
+    const resetAt = Math.max(Date.now(), load(store, id).resetAt + 1);
     clearData(id, true);
     writeKey(prefix(id) + "resetAt", resetAt);
-    if (id === pid) setP(load(id));
+    if (id === pid) setP(load(store, id));
   }, [pid]);
 
   const profile = profiles.find((x) => x.id === pid) ?? profiles[0];

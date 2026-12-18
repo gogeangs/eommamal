@@ -200,7 +200,7 @@
   "mn:ui.grown.readingView": {"kind":"accepted","ko":"보여 줄 글","en":"What to show","text":"Юуг харуулах","rules":[],"question":""},
   "mn:ui.grown.pictureWords": {"kind":"accepted","ko":"그림 속 낱말","en":"Picture words","text":"Зурагтай үгс","rules":[],"question":""},
   "mn:ui.grown.tapToListen": {"kind":"accepted","ko":"눌러서 들어요","en":"Tap to listen","text":"Дараад сонсоорой","rules":[],"question":""},
-  "mn:ui.grown.noTts": {"kind":"accepted","ko":"이 브라우저에서는 소리 내어 읽기가 안 돼요.","en":"Reading aloud doesn't work in this browser.","text":"Энэ хөтөч дээр чангаар уншиж чадахгүй.","rules":[],"question":""},
+  "mn:ui.grown.noTts": {"kind":"revised","ko":"이 음성을 재생하지 못했어요. 듣기를 다시 눌러 보세요.","en":"This voice couldn’t play. Tap to try again.","text":"Дууг тоглуулж чадсангүй. Дахин товшино уу.","rules":[],"question":""},
   "mn:ui.grown.page": {"kind":"accepted","ko":"{a} / {b}쪽","en":"Page {a} of {b}","text":"{b}-ийн {a}-р хуудас","rules":[],"question":""},
   "mn:ui.grown.today": {"kind":"accepted","ko":"오늘","en":"Today","text":"Өнөөдөр","rules":[],"question":""},
   "mn:ui.grown.daysStudied": {"kind":"accepted","ko":"최근 7일 중 {n}일 공부했어요","en":"Studied {n} of the last 7 days","text":"Сүүлийн 7 хоногийн {n} өдөр хичээллэсэн","rules":[],"question":""},
@@ -311,5 +311,7 @@
   "mn:ui.contact.copyAddr": {"kind":"accepted","ko":"주소 복사","en":"Copy address","text":"Хаяг хуулах","rules":[],"question":""},
   "mn:ui.contact.addrCopied": {"kind":"accepted","ko":"이메일 주소를 복사했어요.","en":"Email address copied.","text":"Хаяг хуулагдлаа.","rules":[],"question":""},
   "mn:ui.contact.addrFail": {"kind":"accepted","ko":"주소를 길게 눌러 복사해 주세요.","en":"Press and hold the address to copy it.","text":"Хаягийг удаан дарж хуулна уу.","rules":[],"question":""},
-  "mn:ui.contact.note": {"kind":"accepted","ko":"주식회사 프로젝트서티즈 · 보내 주신 내용은 답변과 서비스 개선에만 써요.","en":"Project30s Inc. · We use your message only to reply and to improve the service.","text":"Project30s Inc. · Таны захидлыг зөвхөн хариу өгөх, үйлчилгээг сайжруулахад ашиглана.","rules":[],"question":""}
+  "mn:ui.contact.note": {"kind":"accepted","ko":"주식회사 프로젝트서티즈 · 보내 주신 내용은 답변과 서비스 개선에만 써요.","en":"Project30s Inc. · We use your message only to reply and to improve the service.","text":"Project30s Inc. · Таны захидлыг зөвхөн хариу өгөх, үйлчилгээг сайжруулахад ашиглана.","rules":[],"question":""},
+  "mn:ui.grown.showText": {"kind":"accepted","text":"Текст харах","en":"Show text","ko":"글자 보기","question":"","rules":[]},
+  "mn:ui.grown.guestRecords": {"kind":"accepted","text":"Зочны мэдээлэл энэ төхөөрөмж дээр үлдэнэ. Нэвтэрсний дараа тухайн бүртгэлийн мэдээллийг тусад нь ашиглана.","en":"Guest progress stays on this device. Sign in to use your account’s separate records.","ko":"로그인 전 기록은 이 기기에 남아요. 로그인하면 해당 계정의 기록만 보여요.","question":"","rules":[]}
 }

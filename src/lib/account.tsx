@@ -1,7 +1,10 @@
 // Guardian account (Google or an e-mailed sign-in link) and background sync. Server: lib/backend.ts.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { backend, serverReady, type User } from './backend';
-import { syncNow } from './sync';
+import { PlanProvider } from './plan';
+import { ProgressProvider } from './progress';
+import { stopSpeaking } from './speech';
+import { syncNow, clearFamily } from './sync';
 import { CHANGE_EVENT } from './progress';
 import { identifyBuyer } from './billing';
 
@@ -38,7 +41,39 @@ const friendly = (e: unknown) => {
 };
 
 export function AccountProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<User | null | undefined>(() => serverReady() ? undefined : null);
+  const [failed, setFailed] = useState(false);
+  const [linkError, setLinkError] = useState('');
+  const owner = useRef<string | null>(null);
+  useEffect(() => {
+    const p = backend();
+    if (!p) return;
+    let off = () => {};
+    let alive = true;
+    // A delayed auth lookup must never show the previous guardian's local data.
+    const timeout = window.setTimeout(() => { if (alive) setUser(u => u === undefined ? null : u); }, 6000);
+    p.then(async be => {
+      if (!alive) return;
+      off = be.onAuth(u => {
+        if (!alive) return;
+        clearTimeout(timeout);
+        if (owner.current !== (u?.uid ?? null)) stopSpeaking();
+        owner.current = u?.uid ?? null;
+        setUser(u);
+      });
+      try { await be.completeSignInLink(); }
+      catch (e) { if (alive) setLinkError(friendly(e)); }
+    }).catch(() => { if (alive) { setFailed(true); setUser(null); } });
+    return () => { alive = false; clearTimeout(timeout); off(); };
+  }, []);
+  if (user === undefined) return <p role="status">…</p>;
+  return <Session key={user ? 'user:' + user.uid : 'guest'} user={user} owner={owner}
+    error={failed ? '서버에 연결하지 못했어요.' : linkError}>{children}</Session>;
+}
+
+function Session({ children, user, owner, error }: {
+  children: ReactNode; user: User | null; owner: { current: string | null }; error: string;
+}) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [reviewLangs, setReviewLangs] = useState<string[]>([]);
   const [sync, setSync] = useState<SyncState>({ state: serverReady() ? 'idle' : 'off' });
@@ -46,34 +81,30 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const again = useRef(false);
   const userId = user?.uid ?? null;
 
+  const mounted = useRef(true);
+  const deleting = useRef(false);
+  const pending = useRef<Promise<unknown> | null>(null);
   useEffect(() => {
-    const p = backend();
-    if (!p) return;
-    let off = () => {};
-    let alive = true;
-    p.then(async (be) => {
-      if (!alive) return;
-      off = be.onAuth(setUser);
-      // Opened from the e-mailed sign-in link: finish signing in.
-      try { await be.completeSignInLink(); } catch (e) { setSync({ state: 'error', message: friendly(e) }); }
-    }).catch(() => setSync({ state: 'error', message: '서버에 연결하지 못했어요.' }));
-    return () => { alive = false; off(); };
+    mounted.current = true;
+    return () => { mounted.current = false; };
   }, []);
-
+  useEffect(() => { if (error) setSync({ state: 'error', message: error }); }, [error]);
   const run = useCallback(async () => {
-    if (!userId) return;
+    const active = () => mounted.current && owner.current === userId && !deleting.current;
+    if (!userId || !active()) return;
     if (running.current) { again.current = true; return; }
     running.current = true;
     setSync((s) => ({ ...s, state: 'syncing' }));
     try {
-      const r = await syncNow(userId);
+      const r = await (pending.current = syncNow(userId, active));
       setSync({ state: 'idle', at: r.at });
     } catch (e) {
       setSync({ state: 'error', message: friendly(e) });
     }
+    pending.current = null;
     running.current = false;
     if (again.current) { again.current = false; void run(); }
-  }, [userId]);
+  }, [userId, owner]);
 
   // On sign-in: link store purchases to the family, check admin rights, sync.
   useEffect(() => {
@@ -120,12 +151,21 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       setSync({ state: 'idle' });
     },
     async deleteAccount() {
-      try { await (await backend()!).deleteAccount(); } catch (e) { throw new Error(friendly(e)); }
-      try { localStorage.removeItem('emb-sync-base'); } catch { /* ignore */ }
+      if (!userId || deleting.current) return;
+      deleting.current = true;
+      try {
+        await pending.current?.catch(() => {});
+        const be = await backend()!;
+        if (owner.current !== userId) throw new Error('계정이 변경됐어요.');
+        await be.deleteAccount();
+        clearFamily(userId);
+      } catch (e) { deleting.current = false; throw new Error(friendly(e)); }
     },
   }), [user, userId, isAdmin, reviewLangs, sync, run]);
 
-  return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;
+  return <AccountContext.Provider value={value}>
+    <ProgressProvider uid={userId}><PlanProvider uid={userId}>{children}</PlanProvider></ProgressProvider>
+  </AccountContext.Provider>;
 }
 
 export function useAccount() {

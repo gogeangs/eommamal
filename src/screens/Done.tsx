@@ -2,7 +2,7 @@ import { CULTURE, UI, findStory, langById } from '../content';
 import { t } from '../lib/childUi';
 import { Bi, Illus, TopBar, WordCard } from '../components/ui';
 import { useProgress } from '../lib/progress';
-import { hasVoice, speak, type SpeechItem } from '../lib/speech';
+import { speak, type SpeechItem } from '../lib/speech';
 import { useNav } from '../nav';
 
 /** Compares the Korean holiday in the story with the learner's own culture, in both languages. */
@@ -13,9 +13,9 @@ function CultureCard({ storyId }: { storyId: string }) {
   const tts = langById(p.lang).tts;
   const read = () => {
     const q: SpeechItem[] = [];
-    const mother = hasVoice(tts);
+
     c.items.forEach(([m, k], i) => {
-      if (mother) q.push({ text: m, lang: tts, highlightId: `cm${i}` });
+      q.push({ text: m, lang: tts, highlightId: `cm${i}` });
       q.push({ text: k, lang: 'ko-KR', highlightId: `ck${i}` });
     });
     speak(q);

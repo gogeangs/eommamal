@@ -4,7 +4,7 @@ import { g } from '../lib/grownUi';
 import { NO_VOICE, UI, V, findStory, langById, splitKorean } from '../content';
 import { Bi, Scene, Tile, TopBar, useSayWord } from '../components/ui';
 import { useProgress, type ReadMode } from '../lib/progress';
-import { hasVoice, onVoicesChanged, speak, speechSupported, stopSpeaking, wordStarts, type SpeechItem } from '../lib/speech';
+import { hasVoice, onVoicesChanged, speak, voicesLoaded, stopSpeaking, wordStarts, type SpeechItem } from '../lib/speech';
 import { useNav } from '../nav';
 import { usePlan } from '../lib/plan';
 import { ReadLimit } from './Subscribe';
@@ -44,7 +44,7 @@ function StoryReader({ storyId }: { storyId: string }) {
   const [page, setPage] = useState(start < st.pages.length ? start : 0);
   const [speaking, setSpeaking] = useState(false);
   const [hi, setHi] = useState<Hi>(null);
-  const [voiceNote, setVoiceNote] = useState('');
+
   const [showTools, setShowTools] = useState(false);
   const [hideNoVoice, setHideNoVoice] = useState(false);
   const [turning, setTurning] = useState<number | null>(null);
@@ -76,7 +76,7 @@ function StoryReader({ storyId }: { storyId: string }) {
 
   const go = (d: number) => {
     stop();
-    setVoiceNote('');
+
     if (d > 0 && last) {
       set('pages', { ...p.pages, [st.id]: 0 });
       addWord('finished', st.id);
@@ -90,18 +90,8 @@ function StoryReader({ storyId }: { storyId: string }) {
 
   const readAloud = () => {
     if (speaking) return stop();
-    if (!speechSupported()) {
-      setVoiceNote(g(p.lang, 'noTts'));
-      return;
-    }
     const q: SpeechItem[] = [];
-    if (showMother) {
-      if (motherVoice) {
-        q.push({ text: pg[p.lang], lang: lang.tts, onWord: (c) => setHi({ line: 'mo', word: tokenAt(moToks, c) }) });
-      } else {
-        setVoiceNote(g(p.lang, 'momReads'));
-      }
-    }
+    if (showMother) q.push({ text: pg[p.lang], lang: lang.tts, onWord: (c) => setHi({ line: 'mo', word: tokenAt(moToks, c) }) });
     if (showKorean) q.push({ text: pg.ko, lang: 'ko-KR', onWord: (c) => setHi({ line: 'ko', word: tokenAt(koToks, c) }) });
     if (!q.length) return;
     setSpeaking(true);
@@ -177,7 +167,7 @@ function StoryReader({ storyId }: { storyId: string }) {
       </button>
 
       <div className={`text${big ? ' big' : ''}`}>
-        {showMother && !motherVoice && speechSupported() && !hideNoVoice && (
+        {showMother && !motherVoice && voicesLoaded() && !hideNoVoice && (
           <div className="novoice" role="note">
             <span className="novoice-ico" aria-hidden="true">
               <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4Z" /><path d="m17 9 5 5m0-5-5 5" fill="none" /></svg>
@@ -201,7 +191,7 @@ function StoryReader({ storyId }: { storyId: string }) {
               <span key={i} className={hi?.line === 'ko' && hi.word === i ? 'hl' : undefined}>
                 {splitKorean(t.text).map((part, j) =>
                   part.word ? (
-                    <button key={j} className="w" onClick={() => say(part.word!)}>{part.text}</button>
+                    <button key={j} className="w" onClick={() => { stop(); say(part.word!); }}>{part.text}</button>
                   ) : (
                     <span key={j}>{part.text}</span>
                   ),
@@ -216,7 +206,7 @@ function StoryReader({ storyId }: { storyId: string }) {
         <p className="label" lang={p.lang}><b className="label-main">{g(p.lang, 'pictureWords')}</b><span className="label-sub">{g(p.lang, 'tapToListen')}</span></p>
         <div className="pw">
           {pg.w.map((id) => (
-            <button key={id} className="pchip" onClick={() => say(id)}>
+            <button key={id} className="pchip" onClick={() => { stop(); say(id); }}>
               <Tile id={id} />
               <span>
                 <b>{V[id].ko}</b>
@@ -226,7 +216,7 @@ function StoryReader({ storyId }: { storyId: string }) {
           ))}
         </div>
       </section>
-      <p className="voice">{voiceNote}</p>
+
 
       <div className="dock-space" aria-hidden="true" />
       <div className="dock">

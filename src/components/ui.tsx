@@ -1,7 +1,7 @@
 import { ICON, V, WORD_ART, langById } from '../content';
 import { svg } from '../content/art.js';
 import { useProgress } from '../lib/progress';
-import { hasVoice, speak } from '../lib/speech';
+import { speak } from '../lib/speech';
 import { useNav, type HomeTab } from '../nav';
 import type { ReactNode } from 'react';
 import type { Page } from '../content/types';
@@ -83,7 +83,7 @@ export function useSayWord() {
     const tts = langById(p.lang).tts;
     const items = [{ text: V[id].ko, lang: 'ko-KR', rate: 0.7 }];
     const loan = KOREAN_LOANWORDS[id]?.includes(p.lang);
-    if (hasVoice(tts) && !loan) items.push({ text: V[id][p.lang], lang: tts, rate: 0.85 });
+    if (!loan) items.push({ text: V[id][p.lang], lang: tts, rate: 0.85 });
     speak(items);
   };
 }

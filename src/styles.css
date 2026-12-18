@@ -1203,3 +1203,8 @@ button:not(.no-press):not(:disabled):active{transform:translateY(1px) scale(.97)
 @media (min-width:700px){.review-save{position:sticky;bottom:8px;box-shadow:0 6px 20px rgba(0,0,0,.08)}}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .acc-or{text-align:center}
+
+.voice-help { padding: 10px 14px; background: #fff5d9; border-radius: 14px; color: #503807; text-align: center; overflow-wrap: anywhere; }
+.voice-help summary { cursor: pointer; padding: 10px; font-weight: 700; text-decoration: underline; }
+.voice-help details b { font-size: 1.25rem; }
+.voice-help.floating { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); top: max(12px, env(safe-area-inset-top)); width: min(88vw, 430px); box-shadow: 0 3px 15px #0002; pointer-events: none; }

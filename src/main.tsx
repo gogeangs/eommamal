@@ -2,8 +2,6 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
-import { ProgressProvider } from './lib/progress';
-import { PlanProvider } from './lib/plan';
 import { AccountProvider } from './lib/account';
 import { applyPack } from './content/pack';
 import { contentStore, setPublishedPack } from './lib/contentStore';
@@ -31,13 +29,7 @@ async function boot() {
 
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <ProgressProvider>
-        <PlanProvider>
-          <AccountProvider>
-            <App />
-          </AccountProvider>
-        </PlanProvider>
-      </ProgressProvider>
+      <AccountProvider><App /></AccountProvider>
     </StrictMode>,
   );
   hideSplash();

@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { VoiceNotice } from '../components/VoiceNotice';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../lib/childUi';
 import { ALL_WORDS, UI, V, findStory, langById, looksAlike, pickSession, shuffle } from '../content';
 import { Bi, Progress, Tile, TopBar } from '../components/ui';
 import { useProgress } from '../lib/progress';
-import { hasVoice, speak } from '../lib/speech';
-import { g } from '../lib/grownUi';
+import { speak, stopSpeaking } from '../lib/speech';
+
 import { Result } from './Result';
 
 interface Round { w: string; type: 'listen' | 'see'; opts: string[] }
@@ -27,12 +28,12 @@ export function Quiz({ storyId }: { storyId: string }) {
   const { p, addWord, miss, hit } = useProgress();
   const home = p.target === 'home';
   const tts = langById(p.lang).tts;
-  const homeVoice = home && hasVoice(tts);
+  const replay = useRef<number>();
   /** The word being learned, as written. */
   const word = (id: string) => (home ? V[id][p.lang] : V[id].ko);
   /** The helper language next to it. */
   const helper = (id: string) => (home ? V[id].ko : V[id][p.lang]);
-  const say = (id: string) => (home ? (homeVoice ? speak([{ text: V[id][p.lang], lang: tts, rate: 0.75 }]) : false) : sayKo(id));
+  const say = (id: string) => (home ? speak([{ text: V[id][p.lang], lang: tts, rate: 0.75 }]) : sayKo(id));
   const st = findStory(storyId);
   const [seed, setSeed] = useState(0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -49,7 +50,7 @@ export function Quiz({ storyId }: { storyId: string }) {
   useEffect(() => {
     if (r?.type === 'listen') {
       const t = setTimeout(() => say(r.w), 250);
-      return () => clearTimeout(t);
+      return () => { clearTimeout(t); clearTimeout(replay.current); stopSpeaking(); };
     }
   }, [r]);
 
@@ -67,6 +68,7 @@ export function Quiz({ storyId }: { storyId: string }) {
 
   const choose = (id: string) => {
     if (right) return;
+    clearTimeout(replay.current);
     if (id === r.w) {
       setRight(id);
       if (!tried) { setStars((s) => s + 1); hit(id); }
@@ -79,7 +81,7 @@ export function Quiz({ storyId }: { storyId: string }) {
       if (!tried) miss(r.w);
       setTried(true);
       // Children who can't read yet need to hear the word again, not just see a shake.
-      setTimeout(() => say(r.w), 350);
+      replay.current = window.setTimeout(() => say(r.w), 350);
     }
   };
 
@@ -91,7 +93,7 @@ export function Quiz({ storyId }: { storyId: string }) {
         {r.type === 'listen' ? (
           <>
             <p className="qtitle"><Bi mo={ui.lp} ko="듣고 그림을 골라요" /></p>
-            {home && !homeVoice && <p className="qword-read"><b lang={p.lang}>{word(r.w)}</b><small>{g(p.lang, 'readWord')}</small></p>}
+            <VoiceNotice key={i} answer={word(r.w)} quiz />
             <button className="btn2" onClick={() => say(r.w)}><span className="ico" aria-hidden="true">▶</span><Bi mo={t(p.lang,'listenAgain')} ko="다시 듣기" /></button>
           </>
         ) : (

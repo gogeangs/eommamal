@@ -204,7 +204,7 @@
   "zh:ui.grown.readingView": {"kind":"accepted","ko":"보여 줄 글","en":"What to show","text":"显示内容","rules":[],"question":""},
   "zh:ui.grown.pictureWords": {"kind":"accepted","ko":"그림 속 낱말","en":"Picture words","text":"图中的词语","rules":[],"question":""},
   "zh:ui.grown.tapToListen": {"kind":"accepted","ko":"눌러서 들어요","en":"Tap to listen","text":"点一点听一听","rules":[],"question":""},
-  "zh:ui.grown.noTts": {"kind":"accepted","ko":"이 브라우저에서는 소리 내어 읽기가 안 돼요.","en":"Reading aloud doesn't work in this browser.","text":"此浏览器不能朗读。","rules":[],"question":""},
+  "zh:ui.grown.noTts": {"kind":"revised","ko":"이 음성을 재생하지 못했어요. 듣기를 다시 눌러 보세요.","en":"This voice couldn’t play. Tap to try again.","text":"此语音暂时无法播放，请再点一次。","rules":[],"question":""},
   "zh:ui.grown.momReads": {"kind":"accepted","ko":"우리 집 말은 소리 내어 읽어 주세요. 한국어만 소리로 읽어 줘요.","en":"Please read your language aloud. Only the Korean is read by voice.","text":"请家长朗读你的语言部分。语音只朗读韩语。","rules":[],"question":""},
   "zh:ui.grown.page": {"kind":"accepted","ko":"{a} / {b}쪽","en":"Page {a} of {b}","text":"第 {a} / {b} 页","rules":[],"question":""},
   "zh:ui.grown.today": {"kind":"accepted","ko":"오늘","en":"Today","text":"今天","rules":[],"question":""},
@@ -245,7 +245,7 @@
   "zh:ui.grown.signedIn": {"kind":"accepted","ko":"로그인됨","en":"Signed in","text":"已登录","rules":[],"question":""},
   "zh:ui.grown.syncNow": {"kind":"accepted","ko":"지금 맞추기","en":"Sync now","text":"立即同步","rules":[],"question":""},
   "zh:ui.grown.signOut": {"kind":"accepted","ko":"로그아웃","en":"Sign out","text":"退出登录","rules":[],"question":""},
-  "zh:ui.grown.confirmDelAcc": {"kind":"revised","ko":"보호자 계정과 서버에 저장된 아이들 기록을 모두 지울까요? 되돌릴 수 없어요. 이 기기의 기록은 남아요.","en":"Delete the parent account and all children's records saved on the server? This can't be undone. Records on this device stay.","text":"要删除家长账号和服务器上孩子们的所有记录吗？此操作无法撤销。此设备上的记录会保留。","rules":[],"question":""},
+  "zh:ui.grown.confirmDelAcc": {"kind":"revised","ko":"보호자 계정과 서버에 저장된 아이들 기록을 모두 지울까요? 되돌릴 수 없어요. 이 기기에 저장된 해당 계정의 기록도 지워져요.","en":"Delete the parent account and all children's records saved on the server? This can't be undone. This account’s records on this device will also be deleted.","text":"要删除家长账号和服务器上孩子们的所有记录吗？此操作无法撤销。此设备上该账号的记录也会删除。","rules":[],"question":""},
   "zh:ui.grown.delAcc": {"kind":"accepted","ko":"계정 지우기","en":"Delete account","text":"删除账号","rules":[],"question":""},
   "zh:ui.grown.delAccOf": {"kind":"accepted","ko":"보호자 계정 지우기","en":"Delete parent account","text":"删除家长账号","rules":[],"question":""},
   "zh:ui.grown.badEmail": {"kind":"accepted","ko":"이메일 주소를 확인해 주세요.","en":"Please check the email address.","text":"请检查电子邮件地址。","rules":[],"question":""},
@@ -318,5 +318,7 @@
   "zh:ui.contact.copyAddr": {"kind":"accepted","ko":"주소 복사","en":"Copy address","text":"复制地址","rules":[],"question":""},
   "zh:ui.contact.addrCopied": {"kind":"accepted","ko":"이메일 주소를 복사했어요.","en":"Email address copied.","text":"邮箱地址已复制。","rules":[],"question":""},
   "zh:ui.contact.addrFail": {"kind":"accepted","ko":"주소를 길게 눌러 복사해 주세요.","en":"Press and hold the address to copy it.","text":"请长按地址复制。","rules":[],"question":""},
-  "zh:ui.contact.note": {"kind":"accepted","ko":"주식회사 프로젝트서티즈 · 보내 주신 내용은 답변과 서비스 개선에만 써요.","en":"Project30s Inc. · We use your message only to reply and to improve the service.","text":"Project30s Inc. · 您发送的内容只用于回复和改进服务。","rules":[],"question":""}
+  "zh:ui.contact.note": {"kind":"accepted","ko":"주식회사 프로젝트서티즈 · 보내 주신 내용은 답변과 서비스 개선에만 써요.","en":"Project30s Inc. · We use your message only to reply and to improve the service.","text":"Project30s Inc. · 您发送的内容只用于回复和改进服务。","rules":[],"question":""},
+  "zh:ui.grown.showText": {"kind":"accepted","text":"显示文字","en":"Show text","ko":"글자 보기","question":"","rules":[]},
+  "zh:ui.grown.guestRecords": {"kind":"accepted","text":"访客学习记录保留在此设备上。登录后使用各自账号的独立记录。","en":"Guest progress stays on this device. Sign in to use your account’s separate records.","ko":"로그인 전 기록은 이 기기에 남아요. 로그인하면 해당 계정의 기록만 보여요.","question":"","rules":[]}
 }

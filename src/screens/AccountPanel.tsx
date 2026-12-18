@@ -34,6 +34,7 @@ export function AccountPanel({ compact = false }: { compact?: boolean }) {
     <>
       <h2 className="ph"><span lang={p.lang}>{pt(p.lang, 'account')}</span></h2>
       <p className="ptip" lang={p.lang}>{pt(p.lang, 'accountWhy')}</p>
+      <p className="ptip">{g(L, 'guestRecords')}</p>
     </>
   );
 
@@ -48,7 +49,7 @@ export function AccountPanel({ compact = false }: { compact?: boolean }) {
         </p>
         <div className="prow">
           <button className="btn2" disabled={s.state === 'syncing'} onClick={() => void acc.syncNow()}>{g(L, 'syncNow')}</button>
-          <button className="btn2" onClick={() => void run(acc.signOut)}>{g(L, 'signOut')}</button>
+          <button className="btn2" disabled={busy} onClick={() => void run(acc.signOut)}>{g(L, 'signOut')}</button>
         </div>
         {!compact && (confirm ? (
           <div className="confirm" role="alertdialog" aria-labelledby="del-t">

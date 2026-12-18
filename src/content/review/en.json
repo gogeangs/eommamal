@@ -216,7 +216,7 @@
   "en:ui.grown.readingView": {"kind":"accepted","ko":"보여 줄 글","en":"What to show","text":"What to show","rules":[],"question":""},
   "en:ui.grown.pictureWords": {"kind":"accepted","ko":"그림 속 낱말","en":"Picture words","text":"Picture words","rules":[],"question":""},
   "en:ui.grown.tapToListen": {"kind":"accepted","ko":"눌러서 들어요","en":"Tap to listen","text":"Tap to listen","rules":[],"question":""},
-  "en:ui.grown.noTts": {"kind":"accepted","ko":"이 브라우저에서는 소리 내어 읽기가 안 돼요.","en":"Reading aloud doesn't work in this browser.","text":"Reading aloud doesn't work in this browser.","rules":[],"question":""},
+  "en:ui.grown.noTts": {"kind":"revised","ko":"이 음성을 재생하지 못했어요. 듣기를 다시 눌러 보세요.","en":"This voice couldn’t play. Tap to try again.","text":"This voice couldn’t play. Tap to try again.","rules":[],"question":""},
   "en:ui.grown.momReads": {"kind":"accepted","ko":"우리 집 말은 소리 내어 읽어 주세요. 한국어만 소리로 읽어 줘요.","en":"Please read your language aloud. Only the Korean is read by voice.","text":"Please read your language aloud. Only the Korean is read by voice.","rules":[],"question":""},
   "en:ui.grown.page": {"kind":"accepted","ko":"{a} / {b}쪽","en":"Page {a} of {b}","text":"Page {a} of {b}","rules":[],"question":""},
   "en:ui.grown.today": {"kind":"accepted","ko":"오늘","en":"Today","text":"Today","rules":[],"question":""},
@@ -257,7 +257,7 @@
   "en:ui.grown.signedIn": {"kind":"accepted","ko":"로그인됨","en":"Signed in","text":"Signed in","rules":[],"question":""},
   "en:ui.grown.syncNow": {"kind":"accepted","ko":"지금 맞추기","en":"Sync now","text":"Sync now","rules":[],"question":""},
   "en:ui.grown.signOut": {"kind":"accepted","ko":"로그아웃","en":"Sign out","text":"Sign out","rules":[],"question":""},
-  "en:ui.grown.confirmDelAcc": {"kind":"revised","ko":"보호자 계정과 서버에 저장된 아이들 기록을 모두 지울까요? 되돌릴 수 없어요. 이 기기의 기록은 남아요.","en":"Delete the parent account and all children's records saved on the server? This can't be undone. Records on this device stay.","text":"Delete the parent account and all children's records saved on the server? This can't be undone. Records on this device stay.","rules":[],"question":""},
+  "en:ui.grown.confirmDelAcc": {"kind":"revised","ko":"보호자 계정과 서버에 저장된 아이들 기록을 모두 지울까요? 되돌릴 수 없어요. 이 기기에 저장된 해당 계정의 기록도 지워져요.","en":"Delete the parent account and all children's records saved on the server? This can't be undone. This account’s records on this device will also be deleted.","text":"Delete the parent account and all children's records saved on the server? This can't be undone. This account’s records on this device will also be deleted.","rules":[],"question":""},
   "en:ui.grown.delAcc": {"kind":"accepted","ko":"계정 지우기","en":"Delete account","text":"Delete account","rules":[],"question":""},
   "en:ui.grown.delAccOf": {"kind":"accepted","ko":"보호자 계정 지우기","en":"Delete parent account","text":"Delete parent account","rules":[],"question":""},
   "en:ui.grown.badEmail": {"kind":"accepted","ko":"이메일 주소를 확인해 주세요.","en":"Please check the email address.","text":"Please check the email address.","rules":[],"question":""},
@@ -331,5 +331,7 @@
   "en:ui.contact.copyAddr": {"kind":"accepted","ko":"주소 복사","en":"Copy address","text":"Copy address","rules":[],"question":""},
   "en:ui.contact.addrCopied": {"kind":"accepted","ko":"이메일 주소를 복사했어요.","en":"Email address copied.","text":"Email address copied.","rules":[],"question":""},
   "en:ui.contact.addrFail": {"kind":"accepted","ko":"주소를 길게 눌러 복사해 주세요.","en":"Press and hold the address to copy it.","text":"Press and hold the address to copy it.","rules":[],"question":""},
-  "en:ui.contact.note": {"kind":"accepted","ko":"주식회사 프로젝트서티즈 · 보내 주신 내용은 답변과 서비스 개선에만 써요.","en":"Project30s Inc. · We use your message only to reply and to improve the service.","text":"Project30s Inc. · We use your message only to reply and to improve the service.","rules":[],"question":""}
+  "en:ui.contact.note": {"kind":"accepted","ko":"주식회사 프로젝트서티즈 · 보내 주신 내용은 답변과 서비스 개선에만 써요.","en":"Project30s Inc. · We use your message only to reply and to improve the service.","text":"Project30s Inc. · We use your message only to reply and to improve the service.","rules":[],"question":""},
+  "en:ui.grown.showText": {"kind":"accepted","text":"Show text","en":"Show text","ko":"글자 보기","question":"","rules":[]},
+  "en:ui.grown.guestRecords": {"kind":"accepted","text":"Guest progress stays on this device. Sign in to use your account’s separate records.","en":"Guest progress stays on this device. Sign in to use your account’s separate records.","ko":"로그인 전 기록은 이 기기에 남아요. 로그인하면 해당 계정의 기록만 보여요.","question":"","rules":[]}
 }

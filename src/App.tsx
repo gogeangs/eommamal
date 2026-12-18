@@ -1,3 +1,4 @@
+import { VoiceNotice } from './components/VoiceNotice';
 import { useCallback, useEffect, useState } from 'react';
 import { NavContext, type Route } from './nav';
 import { STORIES } from './content';
@@ -90,6 +91,7 @@ export function App() {
       )}
       <main className={`wrap v-${route.view}${route.view === 'admin' || route.view === 'review' ? ' wide' : ''}`} key={`${toHash(route)}:${nonce}`}>
         {screen}
+        {!['quiz', 'dict', 'sent'].includes(route.view) && <VoiceNotice />}
       </main>
     </NavContext.Provider>
   );

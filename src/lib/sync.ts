@@ -1,3 +1,4 @@
+import { familyStore, type FamilyStore } from './familyStore';
 // Two-way sync between this device (localStorage) and the family's account (Firebase, see lib/backend.ts).
 // Runs as a whole each time (the data is small): pull → merge → push → write back → tell the screens.
 //
@@ -14,10 +15,6 @@ type Base = { user: string; children: Record<string, Child> };
 
 const BASE_KEY = 'emb-sync-base';
 const DELETED_KEY = 'emb-deleted';
-
-const get = <T,>(k: string, f: T): T => { try { const v = localStorage.getItem(k); return v == null ? f : (JSON.parse(v) as T); } catch { return f; } };
-// Direct writes: no change event, so a sync never triggers another sync.
-const put = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full */ } };
 
 const LISTS = ['learned', 'written', 'traced', 'sentences', 'finished', 'learnedHome'] as const;
 const MAX_MAPS = ['quizStars', 'dictStars'] as const;
@@ -61,11 +58,12 @@ export function mergeProgress(base: Progress, local: Progress, remote: Progress)
   return out;
 }
 
-function localChildren(): Child[] {
-  return loadProfiles().map((pr: Profile, i: number) => ({ id: pr.id, name: pr.name, avatar: pr.avatar, position: i, progress: load(pr.id) }));
+function localChildren(store: FamilyStore): Child[] {
+  return loadProfiles(store).map((pr: Profile, i: number) => ({ id: pr.id, name: pr.name, avatar: pr.avatar, position: i, progress: load(store, pr.id) }));
 }
 
-function writeLocal(children: Child[]) {
+function writeLocal(store: FamilyStore, children: Child[]) {
+  const { read: get, put } = store;
   const list = [...children].sort((a, b) => a.position - b.position);
   put('emb-profiles', list.map(({ id, name, avatar }) => ({ id, name, avatar })));
   for (const c of list) for (const k of KEYS) put(prefix(c.id) + k, c.progress[k]);
@@ -75,22 +73,33 @@ function writeLocal(children: Child[]) {
 
 export interface SyncResult { at: number; children: number }
 
-export async function syncNow(userId: string): Promise<SyncResult> {
+export async function syncNow(userId: string, active = () => true): Promise<SyncResult> {
+  const store = familyStore(userId);
+  const { read: get, put } = store;
+  const check = () => { if (!active()) throw new Error('계정이 변경됐어요.'); };
+  check();
   const be = await backend();
+  check();
   if (!be) throw new Error('서버가 설정되지 않았어요.');
   const today = dayKey();
 
   // 1. family: the earliest trial start seen anywhere
   const first = await be.ensureFamily(userId, get<string>(PLAN_KEYS.first, today) || today);
 
+  check();
   // 2. children
   const rows = await be.getChildren(userId);
+  check();
   const remote = new Map<string, Child>(rows.map((r) => [r.id, { id: r.id, name: r.name, avatar: r.avatar, position: r.position, progress: { ...PROGRESS_DEFAULTS, ...(r.progress as Progress) } }]));
   const baseAll = get<Base | null>(BASE_KEY, null);
   const base = baseAll?.user === userId ? baseAll.children : {};
   const deleted = new Set(get<string[]>(DELETED_KEY, []));
-  const local = new Map(localChildren().map((c) => [c.id, c]));
+  const local = new Map(localChildren(store).map((c) => [c.id, c]));
 
+  const snapshot = [...local.values()];
+  // A clean device's placeholder is not a new child on an existing account.
+  if (remote.size && !baseAll && !get('emb-profiles', null) && local.size === 1 &&
+      same(local.get('p1')?.progress, PROGRESS_DEFAULTS)) local.clear();
   const merged: Child[] = [];
   for (const id of new Set([...local.keys(), ...remote.keys()])) {
     if (deleted.has(id)) continue;
@@ -113,20 +122,24 @@ export async function syncNow(userId: string): Promise<SyncResult> {
       merged.push(r);
     }
   }
-  if (!merged.length) merged.push(local.get('p1') ?? localChildren()[0]);
+  if (!merged.length) merged.push(local.get('p1') ?? localChildren(store)[0]);
 
   // 3. push what differs from the server
   const upserts = merged.filter((c) => !same(c, remote.get(c.id)));
   if (upserts.length) await be.putChildren(userId, upserts);
+  check();
   const gone = [...remote.keys()].filter((id) => !merged.some((c) => c.id === id));
   if (gone.length) await be.deleteChildren(userId, gone);
 
+  check();
   // 4. today's opened stories (free plan allowance is per family)
   const reads = get<{ day: string; ids: string[] }>(PLAN_KEYS.reads, { day: today, ids: [] });
   const ids = await be.markReads(userId, today, reads.day === today ? reads.ids : []);
 
+  check();
   // 5. subscription bought in the app (also unlocks the web version when signed in)
   const sub = await be.getSubscription(userId);
+  check();
   const serverActive = !!sub?.active && (!sub.until || new Date(sub.until) > new Date());
   const localSub = get<{ active: boolean; until?: string }>(PLAN_KEYS.sub, { active: false });
   if (serverActive) put(PLAN_KEYS.sub, { active: true, until: sub?.until });
@@ -134,17 +147,24 @@ export async function syncNow(userId: string): Promise<SyncResult> {
 
   // 6. write back and remember this state as the next base
   // An edit during network I/O already queued a follow-up sync. Keep it intact.
-  if (!same([...local.values()], localChildren())) return { at: Date.now(), children: localChildren().length };
+  if (!same(snapshot, localChildren(store))) return { at: Date.now(), children: localChildren(store).length };
   for (const id of local.keys()) {
     if (!merged.some(c => c.id === id)) {
-      for (const key of KEYS) localStorage.removeItem(prefix(id) + key);
+      for (const key of KEYS) store.remove(prefix(id) + key);
     }
   }
-  writeLocal(merged);
+  writeLocal(store, merged);
   put(PLAN_KEYS.first, first ?? today);
   put(PLAN_KEYS.reads, { day: today, ids: (ids as string[] | null) ?? [] });
   put(BASE_KEY, { user: userId, children: Object.fromEntries(merged.map((c) => [c.id, c])) } satisfies Base);
   put(DELETED_KEY, []);
   window.dispatchEvent(new Event(RELOAD_EVENT));
   return { at: Date.now(), children: merged.length };
+}
+
+export function clearFamily(userId: string) {
+  const store = familyStore(userId);
+  const ids = new Set(['p1', ...loadProfiles(store).map(p => p.id), ...store.read<string[]>(DELETED_KEY, [])]);
+  for (const id of ids) for (const key of KEYS) store.remove(prefix(id) + key);
+  for (const key of ['emb-profile', 'emb-profiles', DELETED_KEY, ...Object.values(PLAN_KEYS), BASE_KEY]) store.remove(key);
 }

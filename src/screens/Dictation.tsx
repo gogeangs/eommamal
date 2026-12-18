@@ -1,3 +1,4 @@
+import { VoiceNotice } from '../components/VoiceNotice';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../lib/childUi';
 import { ALL_WORDS, UI, V, findStory, pickSession, shuffle, syllables } from '../content';
@@ -114,6 +115,7 @@ export function Dictation({ storyId }: { storyId: string }) {
           <button className="play" onClick={() => sayKo(V[r.w].ko)}><span className="ico" aria-hidden="true">▶</span><Bi mo={UI[p.lang].listen} ko="듣기" /></button>
           {miss > 0 && <button className="btn2" onClick={() => sayKo(V[r.w].ko, 0.45)}><Bi mo={t(p.lang, 'listenAgain')} ko="천천히 듣기" /></button>}
         </div>
+        <VoiceNotice key={i} answer={V[r.w].ko} reveal={() => setHint(true)} />
         {hint ? (
           <div className="hint">
             <Tile id={r.w} />

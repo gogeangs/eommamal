@@ -1,3 +1,4 @@
+import { familyStore } from './familyStore';
 // Free trial, daily reading allowance and the family subscription.
 //  · Days 1–30 from the first use on this device: everything is open.
 //  · From day 31 without a subscription: 2 stories a day (re-opening a story already read today is free).
@@ -20,13 +21,6 @@ export const DAILY_STORIES = 2;
 
 const K = { first: 'emb-firstUse', reads: 'emb-reads', sub: 'emb-sub' };
 
-function read<T>(key: string, fallback: T): T {
-  try { const v = localStorage.getItem(key); return v == null ? fallback : (JSON.parse(v) as T); } catch { return fallback; }
-}
-function write(key: string, v: unknown) {
-  try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* memory only */ }
-  try { window.dispatchEvent(new Event(CHANGE_EVENT)); } catch { /* ignore */ }
-}
 export const PLAN_KEYS = K;
 
 export const dayKey = (d = new Date()) =>
@@ -60,7 +54,12 @@ interface Ctx {
 
 const PlanContext = createContext<Ctx | null>(null);
 
-export function PlanProvider({ children }: { children: ReactNode }) {
+export function PlanProvider({ children, uid }: { children: ReactNode; uid: string | null }) {
+  const [{ read, put }] = useState(() => familyStore(uid));
+  const write = (key: string, value: unknown) => {
+    put(key, value);
+    window.dispatchEvent(new Event(CHANGE_EVENT));
+  };
   const today = dayKey();
   const [first, setFirst] = useState<string>(() => {
     const f = read<string>(K.first, '');
