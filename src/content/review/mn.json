@@ -185,7 +185,7 @@
   "mn:ui.grown.sizeM": {"kind":"revised","ko":"보통 글자","en":"Normal size","text":"Ердийн хэмжээ","rules":[],"question":""},
   "mn:ui.grown.sizeL": {"kind":"revised","ko":"큰 글자","en":"Large text","text":"Том хэмжээ","rules":[],"question":""},
   "mn:ui.grown.dictBlocks": {"kind":"revised","ko":"글자 블록","en":"Syllable blocks","text":"Үеийн блок","rules":[],"question":""},
-  "mn:ui.grown.dictKeys": {"kind":"native","ko":"자판 입력","en":"Keyboard","text":"Гар","rules":[],"question":"Гар는 키보드로도 쓰이지만 손이라는 뜻도 있다. 손가락으로 직접 쓰는 방식과 혼동하지 않는지 확인한다."},
+  "mn:ui.grown.dictKeys": {"kind":"accepted","ko":"자판 입력","en":"Keyboard","text":"Гар","rules":[],"question":""},
   "mn:ui.grown.readTip": {"kind":"accepted","ko":"우리 집 말로 먼저 읽고, 한국어로 다시 읽어 보세요.","en":"Read in your language first, then read it again in Korean.","text":"Эхлээд өөрийн хэлээр, дараа нь солонгосоор дахин уншаарай.","rules":[],"question":""},
   "mn:ui.grown.close": {"kind":"accepted","ko":"닫기","en":"Close","text":"Хаах","rules":[],"question":""},
   "mn:ui.grown.cancel": {"kind":"accepted","ko":"취소","en":"Cancel","text":"Болих","rules":[],"question":""},

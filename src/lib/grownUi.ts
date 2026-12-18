@@ -502,7 +502,7 @@ const UZ: Record<Key, string> = {
 };
 
 const ZH: Record<Key, string> = {
-  welcomeKicker: '欢迎来到妈妈话绘本',
+  welcomeKicker: '欢迎来到《用妈妈的语言读绘本》',
   welcomeTitle: '你们在家说什么语言？',
   welcomeLead: '用你的语言和韩语一起读故事。以后随时可以更改。',
   changeLang: '更改家庭语言',
