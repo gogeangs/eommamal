@@ -13,5 +13,5 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - run: node --test scripts/sync.test.mjs scripts/speech.test.mjs
+      - run: node --test scripts/sync.test.mjs scripts/speech.test.mjs scripts/storyImport.test.mjs
       - run: npm run build

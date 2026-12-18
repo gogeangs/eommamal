@@ -1,9 +1,10 @@
+import { StoryImport } from './StoryImport';
 import { inspect, type Report } from '../lib/liveQa';
 import { Summary, Feedback, allowAction } from '../components/LiveQa';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight } from '../components/ui';
 import { strToU8, strFromU8, unzipSync, zipSync } from 'fflate';
-import { LANGS, STORIES, V } from '../content';
+import { LANGS, STORIES, V, splitKorean } from '../content';
 import { LANG_IDS, assetUrl, emptyPack, type Pack, type PackPage, type PackStory, type PackWord } from '../content/pack';
 import type { LangId } from '../content/types';
 import { StorageFullError, contentStore, previewActive, publishToServer, publishedPack } from '../lib/contentStore';
@@ -84,7 +85,7 @@ async function readPackFile(file: File): Promise<Pack> {
   return pack;
 }
 
-type View = { v: 'list' } | { v: 'story'; id: string } | { v: 'words' } | { v: 'publish' };
+type View = { v: 'new' } | { v: 'list' } | { v: 'story'; id: string } | { v: 'words' } | { v: 'publish' };
 
 const Live = createContext<{ report: Report; edit: (key:string, lang:LangId, text:string)=>void } | null>(null);
 
@@ -93,6 +94,7 @@ export function Admin() {
   const [pack, setPack] = useState<Pack>(() => contentStore.loadDraft() ?? clone(publishedPack ?? emptyPack()));
   const [view, setView] = useState<View>({ v: 'list' });
   const [notice, setNotice] = useState('');
+  useEffect(() => { window.scrollTo(0,0); }, [view]);
   const [confirmReset, setConfirmReset] = useState(false);
 
   useEffect(() => {
@@ -139,6 +141,18 @@ export function Admin() {
     location.reload();
   };
 
+  if (view.v === 'new') return <StoryImport existing={shelf.map(s=>s.id)}
+    onExit={()=>setView({v:'list'})} onCreate={story=>{
+      const next = {...pack, stories:[...pack.stories,story]};
+      try {
+        contentStore.saveDraft(next);
+        setNotice('이 기기에 초안을 저장했어요. 내용을 다듬은 뒤 미리 보기로 확인하세요.');
+      } catch {
+        setNotice('저장 공간이 부족해요. 화면을 닫기 전에 목록의 내려받기·게시에서 파일을 백업해 주세요.');
+      }
+      setPack(next);
+      setView({v:'story',id:story.id});
+    }}/>;
   return (
     <Live.Provider value={{ report, edit }}>
     <div className="admin" lang="ko">
@@ -152,6 +166,7 @@ export function Admin() {
         <h1>콘텐츠 관리</h1>
         <p className="lead">동화·번역·낱말·그림을 고치고, 파일로 내려받아 게시해요. 작업 내용은 이 브라우저에 자동 저장돼요.</p>
       </header>
+      {view.v==='list' && <button className="play start-story" onClick={()=>{setNotice('');setView({v:'new'});}}>＋ 새 동화 등록</button>}
       <Summary list={report.issues} total={report.rows.size} />
       {view.v==='list' && <details>
         <summary>게시본 검사 결과 보기 · 초안 제외</summary>
@@ -172,7 +187,7 @@ export function Admin() {
             {shelf.map((s) => (
               <button key={s.id} className="admin-row" onClick={() => {
                 if (!s.ps) update((p) => { p.stories.push(seedStory(s.id)); });
-                setView({ v: 'story', id: s.id });
+                setNotice(''); setView({ v: 'story', id: s.id });
               }}>
                 <span className="admin-thumb">{s.cover ? <img src={assetUrl(s.cover)} alt="" /> : null}</span>
                 <span className="admin-row-text">
@@ -188,10 +203,6 @@ export function Admin() {
               </button>
             ))}
           </section>
-          <NewStory existing={shelf.map((s) => s.id)} onCreate={(id, ko) => {
-            update((p) => { p.stories.push({ id, kind: 'story', title: { ko }, sub: '', pages: [{ ko: '', w: [] }], phrases: [] }); });
-            setView({ v: 'story', id });
-          }} />
         </>
       )}
 
@@ -247,28 +258,6 @@ export function Admin() {
   );
 }
 
-function NewStory({ existing, onCreate }: { existing: string[]; onCreate: (id: string, ko: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const [id, setId] = useState('');
-  const [ko, setKo] = useState('');
-  const err = !id ? '' : !/^[a-z]{2,20}$/.test(id) ? '영어 소문자 2~20자로 써 주세요.' : existing.includes(id) ? '이미 있는 이름이에요.' : '';
-  if (!open) return <button className="play" onClick={() => setOpen(true)}>+ 새 동화 만들기</button>;
-  return (
-    <form className="admin-card stack" onSubmit={(e) => { e.preventDefault(); if (id && ko.trim() && !err) onCreate(id, ko.trim()); }}>
-      <h2>새 동화</h2>
-      <label className="field" htmlFor="ns-ko"><span className="label">한국어 제목</span>
-        <input id="ns-ko" value={ko} onChange={(e) => setKo(e.target.value)} placeholder="예: 토끼와 거북이" /></label>
-      <label className="field" htmlFor="ns-id"><span className="label">주소용 이름 (영어 소문자)</span>
-        <input id="ns-id" value={id} onChange={(e) => setId(e.target.value.toLowerCase())} placeholder="영어 소문자로 입력해 주세요" aria-invalid={!!err} /></label>
-      {err && <p className="form-error">{err}</p>}
-      <div className="row">
-        <button type="button" className="btn2" onClick={() => setOpen(false)}>취소</button>
-        <button type="submit" className="play" disabled={!id || !ko.trim() || !!err}>만들기</button>
-      </div>
-    </form>
-  );
-}
-
 function LangFields({ field, multiline = false, idPrefix }: {
   field: string;
   multiline?: boolean;
@@ -314,11 +303,37 @@ function StoryEditor({ story, pack, builtIn, onChange, onDiscard }: {
   const [busy, setBusy] = useState<number | null>(null);
   const [confirm, setConfirm] = useState(false);
   const words = wordOptions(pack);
+  const { report } = useContext(Live)!;
+  const [imageError,setImageError] = useState('');
   if (!story) return null;
+  const fields = ['title', ...story.pages.map((_,i)=>'p'+(i+1))];
+  const missing = fields.flatMap((part,i)=>LANG_IDS.filter(lang=>
+    !report.rows.get(lang+':story.'+story.id+'.'+part)?.text.trim()).map(lang=>({i,lang})));
+  const noText = story.pages.findIndex(p=>!p.ko.trim());
+  const noImage = story.pages.findIndex(p=>!p.img);
+  const jump = (id:string) => {
+    const el=document.getElementById(id);
+    const details=el?.closest('details');
+    if (details) details.open=true;
+    el?.scrollIntoView({block:'center'});
+    el?.focus({preventScroll:true});
+  };
 
   return (
     <section className="stack">
       <h2>{story.title.ko || story.id}</h2>
+      <div className="story-progress">
+        <b>초안 점검</b>
+        <div>
+          <button disabled={noText<0} onClick={()=>jump('pg-'+noText+'-ko')}>본문 {story.pages.filter(pg=>pg.ko.trim()).length}/{story.pages.length}</button>
+          <button disabled={noImage<0} onClick={()=>jump('pic-'+noImage)}>그림 {story.pages.filter(pg=>pg.img).length}/{story.pages.length}</button>
+          <button disabled={!missing.length} onClick={()=>{
+            const {i,lang}=missing[0];jump((i?'pg-'+(i-1):'st-title')+'-'+lang);
+          }}>번역 {fields.length*6-missing.length}/{fields.length*6}</button>
+        </div>
+        <small>항목을 누르면 처음 비어 있는 곳으로 이동해요. 번역은 제목과 본문을 합산해요.</small>
+        <div className="jump-pages">{story.pages.map((_,i)=><button key={i} onClick={()=>jump('pg-'+i+'-ko')}>{i+1}쪽</button>)}</div>
+      </div>
 
       <div className="admin-card stack">
         <label className="field" htmlFor="st-ko"><span className="label">한국어 제목</span>
@@ -338,6 +353,7 @@ function StoryEditor({ story, pack, builtIn, onChange, onDiscard }: {
       </div>
       <p className="k">투명 배경 그림은 이 색 위에 얹혀 3:2 비율(1200×800)로 저장돼요.</p>
 
+      {imageError && <p role="alert">{imageError}</p>}
       {story.pages.map((pg, i) => (
         <div key={i} className="admin-card stack">
           <div className="row" style={{ alignItems: 'center' }}>
@@ -351,10 +367,11 @@ function StoryEditor({ story, pack, builtIn, onChange, onDiscard }: {
           <div className="admin-page">
             <label className="admin-pic">
               {pg.img ? <img src={assetUrl(pg.img)} alt={`${i + 1}쪽 그림`} /> : <span>{busy === i ? '변환 중…' : '그림 올리기'}</span>}
-              <input type="file" accept="image/*" onChange={async (e) => {
+              <input id={`pic-${i}`} type="file" aria-label={`${i+1}쪽 그림`} disabled={busy!==null} accept="image/*" onChange={async (e) => {
                 const f = e.target.files?.[0]; if (!f) return;
-                setBusy(i);
+                setBusy(i); setImageError('');
                 try { const url = await scenePicture(f, backdrop); onChange((s) => { s.pages[i].img = url; }); }
+                catch { setImageError((i+1)+'쪽 그림을 열지 못했어요. 다른 그림을 골라 주세요.'); }
                 finally { setBusy(null); e.target.value = ''; }
               }} />
             </label>
@@ -364,7 +381,7 @@ function StoryEditor({ story, pack, builtIn, onChange, onDiscard }: {
               <LangFields idPrefix={`pg-${i}`} multiline field={`story.${story.id}.p${i+1}`} />
             </div>
           </div>
-          <WordPicker words={words} value={pg.w ?? []} onChange={(w) => onChange((s) => { s.pages[i].w = w; })} />
+          <WordPicker text={pg.ko} words={words} value={pg.w ?? []} onChange={(w) => onChange((s) => { s.pages[i].w = w; })} />
         </div>
       ))}
       <button className="btn2" onClick={() => onChange((s) => { s.pages.push({ ko: '', w: [] }); })}>+ 쪽 추가</button>
@@ -402,8 +419,9 @@ function StoryEditor({ story, pack, builtIn, onChange, onDiscard }: {
   );
 }
 
-function WordPicker({ words, value, onChange }: { words: { id: string; ko: string }[]; value: string[]; onChange: (w: string[]) => void }) {
+function WordPicker({ text, words, value, onChange }: { text:string; words: { id: string; ko: string }[]; value: string[]; onChange: (w: string[]) => void }) {
   const [open, setOpen] = useState(false);
+  const suggested = [...new Set(splitKorean(text).flatMap(x=>x.word && !value.includes(x.word)?[x.word]:[]))];
   return (
     <div className="word-picker">
       <span className="label" style={{ margin: 0 }}>이 쪽의 낱말</span>
@@ -413,6 +431,9 @@ function WordPicker({ words, value, onChange }: { words: { id: string; ko: strin
         ))}
         <button className="chip" onClick={() => setOpen((o) => !o)}>{open ? '닫기' : '+ 낱말'}</button>
       </div>
+      {!!suggested.length && <div className="chips"><small>본문에서 찾은 낱말</small>
+        {suggested.map(id=><button className="chip" key={id} onClick={()=>onChange([...value,id])}>＋ {V[id].ko}</button>)}
+      </div>}
       {open && (
         <div className="chips picker-all">
           {words.filter((w) => !value.includes(w.id)).map((w) => (

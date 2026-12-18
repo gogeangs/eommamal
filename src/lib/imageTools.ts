@@ -16,13 +16,14 @@ const toDataUrl = (c: HTMLCanvasElement, q: number) => {
 };
 
 /** Story page: 1200×800, transparent areas filled with a backdrop color, cropped to 3:2. */
-export async function scenePicture(file: Blob, backdrop: string): Promise<string> {
+export async function scenePicture(file: Blob, backdrop: string, fit: 'cover' | 'contain' = 'cover'): Promise<string> {
   const img = await loadImage(file);
   const W = 1200, H = 800;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d')!;
   g.fillStyle = backdrop; g.fillRect(0, 0, W, H);
-  const s = Math.max(W / img.width, H / img.height);
+  const scale = fit === 'cover' ? Math.max : Math.min;
+  const s = scale(W / img.width, H / img.height);
   const w = img.width * s, h = img.height * s;
   g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
   return toDataUrl(c, 0.82);

@@ -62,8 +62,17 @@ export const fileStore: ContentStore = {
   },
   loadDraft: () => readJson(DRAFT),
   saveDraft: (pack) => writeJson(DRAFT, pack),
-  loadPreview: () => readJson(PREVIEW),
-  startPreview: (pack) => writeJson(PREVIEW, pack),
+  // Keep just one copy of the illustrations. Older previews contain the full pack.
+  loadPreview: () => {
+    try {
+      return readJson(localStorage.getItem(PREVIEW) === 'draft' ? DRAFT : PREVIEW);
+    } catch { return null; }
+  },
+  startPreview: (pack) => {
+    writeJson(DRAFT, pack);
+    try { localStorage.setItem(PREVIEW, 'draft'); }
+    catch (e) { throw new StorageFullError(String(e)); }
+  },
   stopPreview: () => {
     try { localStorage.removeItem(PREVIEW); } catch { /* ignore */ }
   },
