@@ -22,3 +22,30 @@ test('Vietnamese classifier may vary but the noun is required', () => {
   assert.equal(check('Chiếc ô vàng'),false);
   assert.equal(check('Chiếc áo vàng'),true);
 });
+
+import { reviewWarnings } from './decisions.mjs';
+import { readFileSync } from 'node:fs';
+test('approval only covers the exact warning, language and text', () => {
+  const table = JSON.parse(readFileSync(new URL('../../src/content/reviewBaseline.json', import.meta.url)));
+  const [id,d] = Object.entries(table).find(([,r]) => r.kind === 'accepted' && r.rules.length);
+  const [lang,key] = id.split(':');
+  const e = {...d,key};
+  const [code,...parts] = d.rules[0].split('|');
+  const f = {key, level:'warn',code,msg:parts.join('|')};
+  assert.deepEqual(reviewWarnings(lang,e,[f]), []);
+  for (const field of ['ko','en','text']) {
+    const result = reviewWarnings(lang,{...e,[field]:e[field]+'!'},[f]);
+    assert.ok(result.includes(f) && result.some(r=>r.code==='changed'));
+  }
+  const other = [{...f,level:'error'}, {...f,msg:'new'}];
+  assert.deepEqual(reviewWarnings(lang,e,other),other);
+  assert.deepEqual(reviewWarnings(lang,{...e,key:'other'},[f]),[f]);
+});
+
+test('local culture titles have their own scope but must still have text', () => {
+  const head = { key:'culture.seollal.head', group:'culture', ko:'', en:'New Year around the world' };
+  const run = text => runRules({ru:[{...head, text}, ...[1,2,3].map(i =>
+    ({key:'other'+i, text:'обычное слово', ko:'낱말', en:'word'}))]}, {STORIES:[]}).ru.filter(f=>f.key===head.key);
+  assert.deepEqual(run('Новый год в России'), []);
+  assert.ok(run('').some(f=>f.code==='empty'));
+});

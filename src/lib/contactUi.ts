@@ -84,7 +84,7 @@ const VI: Record<Key, string> = {
   note: 'Project30s Inc. · Nội dung bạn gửi chỉ dùng để trả lời và cải thiện dịch vụ.',
 };
 const UZ: Record<Key, string> = {
-  title: 'Biz bilan bog‘lanish',
+  title: 'Biz bilan bog\'lanish',
   lead: "Hamkorlik, tarjima yoki ovoz yozishda yordam, xatolar haqida xabar — barchasi mamnuniyat bilan. Ona tilingizda yozsangiz ham bo'ladi.",
   kind: 'Murojaat turi',
   org: 'Hamkorlik', orgHint: 'Kutubxonalar, maktablar, bolalar va migrantlar markazlari',
@@ -93,7 +93,7 @@ const UZ: Record<Key, string> = {
   etc: 'Boshqa', etcHint: 'Boshqa fikr yoki savollar',
   name: 'Ism yoki tashkilot (ixtiyoriy)', namePh: 'masalan: mahalla kutubxonasi',
   reply: 'Javobni qayerga yuboraylik? (ixtiyoriy)', replyPh: 'E-mail yoki telefon',
-  body: 'Xabar', bodyPhBug: 'Qaysi ertak, qaysi sahifada, nima bo‘ldi?', bodyPh: 'Erkin yozing.',
+  body: 'Xabar', bodyPhBug: 'Qaysi ertak, qaysi sahifada, nima bo\'ldi?', bodyPh: 'Erkin yozing.',
   needBody: 'Iltimos, xabarni yozing.',
   send: 'Pochta orqali yuborish', copy: 'Matnni nusxalash',
   opened: "Pochta ilovasi ochilganda «Yuborish»ni bosing. Ochilmasa, «Matnni nusxalash»ni bosib, xat yoki chatga joylang.",

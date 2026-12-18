@@ -32,7 +32,7 @@ const MO: Record<LangId, Record<Key, string>> = {
   ru: {
     title: 'Успехи ребёнка', week: 'Дни занятий за последние 7 дней', books: 'Прочитанные книги', words: 'Выученные слова',
     written: 'Написанные слова', sentences: 'Написанные фразы', hard: 'Трудные слова',
-    hardTip: 'Объясните значение на родном языке, а потом скажите слово по-корейски вместе.',
+    hardTip: 'Дома объясните значение слова на родном языке, а затем вместе произнесите его по-корейски. Если в следующий раз ребёнок ответит правильно с первой попытки, число ошибок для этого слова уменьшится на одну.',
     noHard: 'Пока ошибок нет.', learnedList: 'Все выученные слова', done: 'Прочитано', reading: 'Читает', notYet: 'Ещё нет',
     children: 'Дети', privacy: 'Записи хранятся только на этом устройстве и никуда не отправляются.',
     account: 'Аккаунт родителя', accountWhy: 'Записи детей сохранятся при смене телефона и на других устройствах.', privacySync: 'После входа записи хранятся в аккаунте родителя. Настоящие имена и контакты детей не собираются.',
@@ -40,7 +40,7 @@ const MO: Record<LangId, Record<Key, string>> = {
   mn: {
     title: 'Хүүхдийн ахиц', week: 'Сүүлийн 7 хоногт хичээллэсэн өдөр', books: 'Уншсан ном', words: 'Сурсан үг',
     written: 'Бичсэн үг', sentences: 'Бичсэн өгүүлбэр', hard: 'Байнга алддаг үг',
-    hardTip: 'Утгыг нь эх хэлээрээ тайлбарлаад, солонгосоор хамт хэлээрэй.',
+    hardTip: 'Гэртээ үгийн утгыг эх хэлээрээ тайлбарлаад, дараа нь солонгосоор хамт хэлээрэй. Дараагийн удаа хүүхэд эхний оролдлогоороо зөв хариулбал тухайн үгийн алдааны тоо нэгээр буурна.',
     noHard: 'Одоогоор алдсан үг алга.', learnedList: 'Сурсан бүх үг', done: 'Уншсан', reading: 'Уншиж байна', notYet: 'Хараахан',
     children: 'Хүүхдүүд', privacy: 'Тэмдэглэл зөвхөн энэ төхөөрөмжид хадгалагдана, хаашаа ч илгээгдэхгүй.',
     account: 'Эцэг эхийн бүртгэл', accountWhy: 'Утсаа солиход ч, өөр төхөөрөмж дээр ч хүүхдийн тэмдэглэл хадгалагдана.', privacySync: 'Нэвтэрсний дараа тэмдэглэл эцэг эхийн бүртгэлд хадгалагдана. Хүүхдийн жинхэнэ нэр, холбоо барих мэдээлэл авахгүй.',
@@ -48,7 +48,7 @@ const MO: Record<LangId, Record<Key, string>> = {
   vi: {
     title: 'Kết quả học của con', week: 'Số ngày học trong 7 ngày qua', books: 'Truyện đã đọc', words: 'Từ đã học',
     written: 'Từ đã viết', sentences: 'Câu đã viết', hard: 'Từ con hay nhầm',
-    hardTip: 'Hãy giải thích nghĩa bằng tiếng mẹ đẻ, rồi cùng con nói bằng tiếng Hàn.',
+    hardTip: 'Ở nhà, hãy giải thích nghĩa của từ bằng tiếng mẹ đẻ rồi cùng con nói từ đó bằng tiếng Hàn. Lần sau, nếu con trả lời đúng ngay lần đầu, số lỗi của từ đó sẽ giảm đi một.',
     noHard: 'Chưa có từ nào sai.', learnedList: 'Xem tất cả từ đã học', done: 'Đã đọc xong', reading: 'Đang đọc', notYet: 'Chưa đọc',
     children: 'Các con', privacy: 'Dữ liệu chỉ lưu trên máy này và không gửi đi đâu.',
     account: 'Tài khoản phụ huynh', accountWhy: 'Đổi điện thoại hay dùng nhiều máy, kết quả học của con vẫn được giữ.', privacySync: 'Khi đăng nhập, dữ liệu được lưu trong tài khoản phụ huynh. Chúng tôi không thu thập tên thật hay liên lạc của trẻ.',
@@ -56,7 +56,7 @@ const MO: Record<LangId, Record<Key, string>> = {
   uz: {
     title: 'Farzandim natijalari', week: "So'nggi 7 kunda o'qigan kunlar", books: "O'qilgan ertaklar", words: "O'rganilgan so'zlar",
     written: "Yozilgan so'zlar", sentences: 'Yozilgan gaplar', hard: "Ko'p adashadigan so'zlar",
-    hardTip: "Ma'nosini ona tilida tushuntiring, keyin koreyschada birga ayting.",
+    hardTip: "Uyda so'zning ma'nosini ona tilingizda tushuntiring, keyin uni birga koreys tilida ayting. Keyingi safar birinchi urinishdayoq to'g'ri javob bersangiz, bu so'z uchun xatolar soni bittaga kamayadi.",
     noHard: "Hozircha xato so'z yo'q.", learnedList: "Barcha o'rganilgan so'zlar", done: "O'qildi", reading: "O'qiyapti", notYet: 'Hali emas',
     children: 'Farzandlar', privacy: "Ma'lumotlar faqat shu qurilmada saqlanadi va hech qayerga yuborilmaydi.",
     account: 'Ota-ona hisobi', accountWhy: 'Telefon almashtirsangiz yoki bir nechta qurilmada ishlatsangiz ham, farzand natijalari saqlanadi.', privacySync: "Kirganingizdan so'ng ma'lumotlar ota-ona hisobida saqlanadi. Bolaning haqiqiy ismi va aloqa ma'lumotlari olinmaydi.",
@@ -64,7 +64,7 @@ const MO: Record<LangId, Record<Key, string>> = {
   zh: {
     title: '孩子的学习记录', week: '最近7天的学习天数', books: '读过的故事', words: '学会的词语',
     written: '会写的词语', sentences: '会写的句子', hard: '常错的词语',
-    hardTip: '先用母语讲讲意思，再和孩子一起用韩语说一说。',
+    hardTip: '在家先用母语解释词义，再和孩子一起用韩语说这个词。下次孩子第一次就答对时，这个词的错误次数会减少一次。',
     noHard: '还没有答错的词语。', learnedList: '查看全部学会的词语', done: '读完了', reading: '在读', notYet: '还没读',
     children: '孩子', privacy: '记录只保存在这台设备上，不会发送到任何地方。',
     account: '家长账号', accountWhy: '换手机或在多台设备上使用，孩子的记录都会保留。', privacySync: '登录后，记录会保存在家长账号中。我们不收集孩子的真实姓名和联系方式。',
@@ -72,7 +72,7 @@ const MO: Record<LangId, Record<Key, string>> = {
   en: {
     title: "Your child's progress", week: 'Days practiced in the last 7 days', books: 'Stories read', words: 'Words learned',
     written: 'Words spelled', sentences: 'Phrases written', hard: 'Tricky words',
-    hardTip: 'Explain the meaning in your language, then say the word together in Korean.',
+    hardTip: 'At home, explain what the word means in your language, then say it together in Korean. If your child gets it right on the first try next time, the mistake count for that word will go down by one.',
     noHard: 'No tricky words yet.', learnedList: 'See all learned words', done: 'Finished', reading: 'Reading', notYet: 'Not yet',
     children: 'Children', privacy: 'Records stay on this device and are never sent anywhere.',
     account: 'Parent account', accountWhy: "Keep your children's progress when you change phones or use several devices.", privacySync: "When you sign in, progress is saved to your parent account. We never collect children's real names or contact details.",

@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { collect, loadSource } from './load.mjs';
 import { runRules } from './rules.mjs';
+import { reviewWarnings } from './decisions.mjs';
 import { gemini, judgeAll, LANG_NAME, mock, openai } from './ai.mjs';
 import { firestore, serviceAccount } from './firestore.mjs';
 
@@ -74,7 +75,7 @@ for (const lang of langs) {
   for (const f of rules[lang] ?? []) (rulesBy[f.key] ??= []).push(f);
 
   const out = items[lang].map((e) => {
-    const rf = rulesBy[e.key] ?? [];
+    const rf = reviewWarnings(lang, e, rulesBy[e.key] ?? []);
     const a = ai[e.key] ?? {};
     const scores = Object.values(a).map((x) => x?.score).filter(Boolean);
     const low = scores.length ? Math.min(...scores) : null;

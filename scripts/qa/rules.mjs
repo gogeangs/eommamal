@@ -76,7 +76,9 @@ export function runRules(items, src) {
       const want = ph(e.en || ''), got = ph(t);
       if (want !== got) add(e.key, 'error', 'placeholder', `{…} 표시가 달라요: 원문 ${want || '없음'} / 번역 ${got || '없음'}`);
 
-      if (src0 && src0.length >= 10) {
+      // Country-specific card headings describe different content from the global English title.
+      const localHeading = e.group === 'culture' && e.key.endsWith('.head') && !e.ko;
+      if (!localHeading && src0 && src0.length >= 10) {
         const r = t.length / src0.length / mid;
         if (r > 2.6 || r < 0.38) add(e.key, 'warn', 'length', `길이가 원문에 비해 ${r > 1 ? '너무 길어요' : '너무 짧아요'}(뜻이 더해지거나 빠졌을 수 있어요).`);
       }

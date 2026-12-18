@@ -10,6 +10,7 @@ import type { QaDoc, QaItem } from '../lib/backend';
 import { useAccount } from '../lib/account';
 import { AccountPanel } from './AccountPanel';
 import { readReport, type Reports } from '../lib/qaReport';
+import baseline from '../content/reviewBaseline.json';
 import { useNav } from '../nav';
 
 type Draft = { text: Partial<Record<LangId, Record<string, string | null>>>; review: Partial<Record<LangId, Record<string, ReviewMark | null>>> };
@@ -20,7 +21,10 @@ const LANG_KEY = 'emb-review-lang';
 const load = <T,>(k: string, f: T): T => { try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : f; } catch { return f; } };
 const save = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full */ } };
 
-type Filter = 'all' | 'todo' | 'ok' | 'fixed' | 'flag' | 'ai' | 'spell';
+const reviewLabels = { accepted: '정상 승인', revised: '수정 반영', native: '원어민 확인' };
+type ReviewKind = keyof typeof reviewLabels;
+const decisions: Record<string, { kind: string; text: string; ko: string; en: string; question: string }> = baseline;
+type Filter = ReviewKind | 'all' | 'todo' | 'ok' | 'fixed' | 'flag' | 'ai' | 'spell';
 const FILTERS: { id: Filter; ko: string }[] = [
   { id: 'all', ko: '전체' },
   { id: 'todo', ko: '검수 전' },
@@ -86,6 +90,19 @@ export function Review() {
   const qaOf = (k: string) => { const x = qaBy.get(k); return x && x.v !== 'ok' ? x : undefined; };
 
   const all = useMemo(() => entries(), []);
+  const decision = (e: Entry) => {
+    const d = decisions[lang + ':' + e.key];
+    if (!d) return;
+    const current = d.ko === koOf(e, lang) && d.en === (e.en ?? '') && d.text === e.get(lang);
+    return { kind: d.kind as ReviewKind, current, question: d.question };
+  };
+  const byKind = { accepted: 0, revised: 0, native: 0 };
+  for (const e of all) {
+    const d = decision(e);
+    if (d) byKind[d.kind]++;
+  }
+  const batch = Object.hasOwnProperty.call(reviewLabels, filter);
+  const acrossGroups = batch || filter === 'ai' || filter === 'spell';
   const dText = draft.text[lang] ?? {};
   const dMarks = draft.review[lang] ?? {};
   const pubMarks = publishedPack.review?.[lang] ?? {};
@@ -99,10 +116,11 @@ export function Review() {
   }, [all, draft, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = all.filter((e) => {
-    if (filter !== 'ai' && filter !== 'spell' && e.group !== group) return false;
+    if (!acrossGroups && e.group !== group) return false;
     const m = mark(e.key);
     if (filter === 'todo' && m) return false;
-    if (filter === 'spell') { if (!qaOf(e.key)?.rules?.some(r => r.c === 'spell')) return false; }
+    if (batch) { if (decision(e)?.kind !== filter) return false; }
+    else if (filter === 'spell') { if (!qaOf(e.key)?.rules?.some(r => r.c === 'spell')) return false; }
     else if (filter === 'ai') { if (!qaOf(e.key)) return false; }
     else if (filter !== 'all' && filter !== 'todo' && m?.s !== filter) return false;
     if (q.trim()) {
@@ -209,8 +227,22 @@ export function Review() {
         <div className="chips" role="group" aria-label="언어">
           {LANG_IDS.map((l) => {
             const L = LANGS.find((x) => x.id === l)!;
-            return <button key={l} className="chip" aria-pressed={l === lang} onClick={() => { setLang(l); if (!reports?.[l]) setFilter('all'); }}>{L.ko}</button>;
+            return <button key={l} className="chip" aria-pressed={l === lang} onClick={() => { setLang(l); if (!reports?.[l] && !batch) setFilter('all'); }}>{L.ko}</button>;
           })}
+        </div>
+        <div className="stack">
+          <b>첫 검수 결과 · {langName.ko}</b>
+          <div className="chips" role="group" aria-label="첫 검수 결과">
+            {(Object.keys(reviewLabels) as ReviewKind[]).map(k =>
+              <button key={k} className="chip" aria-pressed={filter === k} disabled={!byKind[k]}
+                onClick={() => { setQ(''); setFilter(filter === k ? 'all' : k); }}>
+                {reviewLabels[k]} {byKind[k]}건
+              </button>)}
+          </div>
+          <small>원어민 확인 대상은 {LANG_IDS.map(l => {
+            const n = Object.entries(decisions).filter(([id, d]) => id.startsWith(l + ':') && d.kind === 'native').length;
+            return n ? LANGS.find(x => x.id === l)!.ko + ' ' + n + '건' : '';
+          }).filter(Boolean).join(', ')}입니다. 아래 진행률은 검수자가 직접 표시한 기록입니다.</small>
         </div>
         <div className="review-progress">
           <b>{counts.done} / {counts.total}</b> 검수함{counts.flag ? ` · ⚑ ${counts.flag}` : ''}
@@ -237,7 +269,7 @@ export function Review() {
 
       <nav className="admin-tabs" aria-label="종류">
         {GROUPS.map((g) => (
-          <button key={g.id} aria-current={filter !== 'ai' && filter !== 'spell' && g.id === group ? 'page' : undefined} onClick={() => { setGroup(g.id); if (filter === 'ai' || filter === 'spell') setFilter('all'); }}>{g.ko}</button>
+          <button key={g.id} aria-current={!acrossGroups && g.id === group ? 'page' : undefined} onClick={() => { setGroup(g.id); if (acrossGroups) setFilter('all'); }}>{g.ko}</button>
         ))}
       </nav>
       <div className="review-tools">
@@ -251,6 +283,7 @@ export function Review() {
       <ol className="review-list">
         {shown.map((e) => {
           const cur = e.get(lang);
+          const d = decision(e);
           const m = mark(e.key);
           const ko = koOf(e, lang);
           const orig = shippedText(e.key, lang);
@@ -259,6 +292,10 @@ export function Review() {
           return (
             <li key={e.key} className={`review-item${m ? ` is-${m.s}` : ''}`}>
               <p className="review-where">{e.where.replace(/ · [a-zA-Z]\w*$/, '')}</p>
+              {d && <p className="qa-summary">
+                <b>{d.current ? reviewLabels[d.kind] : '첫 검수 이후 변경 · 다시 확인'}</b>
+                {d.question && <span> · {d.question}</span>}
+              </p>}
               {ko && <p className="review-ko" lang="ko"><span>한국어</span>{ko}</p>}
               {!ko && lang !== 'en' && e.en && <p className="review-en" lang="en"><span lang="ko">영어 원문</span>{e.en}</p>}
               <label className="sr-only" htmlFor={`rv-${e.key}`}>{langName.ko}</label>
@@ -274,7 +311,7 @@ export function Review() {
                     <p className="qa-head">{x.v === 'error' ? '오류 가능성 높음' : '확인 필요'}
                       {x.split && <small> · 두 검사 결과가 달라요</small>}
                       {stale && <small> · 검사 뒤 글이 바뀌었어요</small>}</p>
-                    {x.rules?.map((f, i) => <p key={i} className="qa-rule">• {f.m.replace(' · Check spelling:', ' —').replace(/\([a-z]+\)가 이 쪽/, '가 이 쪽')}</p>)}
+                    {x.rules?.filter(f => f.c !== 'native' || !d?.question).map((f, i) => <p key={i} className="qa-rule">• {f.m.replace(' · Check spelling:', ' —').replace(/\([a-z]+\)가 이 쪽/, '가 이 쪽')}</p>)}
                     {Object.entries(x.ai ?? {}).map(([id, o]) => (
                       <div key={id} className="qa-ai">
                         <p><b>{AI_NAME[id] ?? id}</b> {o.s ? `${o.s}/5` : ''}{o.ok === false ? ' · 뜻이 달라요' : ''}</p>

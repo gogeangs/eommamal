@@ -471,7 +471,7 @@ const UZ: Record<Key, string> = {
   signedIn: 'Kirildi',
   syncNow: 'Hozir sinxronlash',
   signOut: 'Chiqish',
-  confirmDelAcc: "Ota-ona hisobi va serverdagi barcha natijalar o'chirilsinmi? Qaytarib bo'lmaydi. Bu qurilmadagi natijalar qoladi. Ilova ichidagi obunani App Store yoki Google Play'da alohida bekor qiling.",
+  confirmDelAcc: "Ota-ona hisobi va serverdagi bolalarning barcha o'quv natijalari o'chirilsinmi? Buni ortga qaytarib bo'lmaydi. Bu qurilmadagi natijalar saqlanib qoladi. Ilovada sotib olingan obunani App Store yoki Google Play orqali alohida bekor qiling.",
   delAcc: "Hisobni o'chirish",
   delAccOf: "Ota-ona hisobini o'chirish",
   badEmail: 'Email manzilini tekshiring.',
@@ -498,7 +498,7 @@ const UZ: Record<Key, string> = {
   orEmail: 'yoki elektron pochta orqali',
   linkTip: 'Parolsiz: kirish havolasini pochtangizga yuboramiz. Uni shu telefonda oching. Hisob birinchi kirishda yaratiladi.',
   getLink: 'Kirish havolasini yuborish',
-  linkSent: '{email} manziliga havola yubordik. Xatni shu telefonda ochib, havolani bosing.',
+  linkSent: '{email} manziliga kirish havolasini yubordik. Xatni shu telefonda ochib, havolani bosing.',
 };
 
 const ZH: Record<Key, string> = {
