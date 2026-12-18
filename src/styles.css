@@ -1273,3 +1273,9 @@ body:has(.review-save[open]){overflow:hidden}
  .import-actions .play { width:100%; }
  .import-actions { justify-content:center; }
 }
+.chat-book .play { min-height:48px; height:auto; padding:10px 20px; }
+.chat-book .play:disabled { opacity:.5; }
+.chat-book a.btn2 { display:inline-flex; align-items:center; text-decoration:none; }
+.chat-book small,.intake .admin-note { overflow-wrap:anywhere; }
+.chat-book .k { margin:0; line-height:1.6; }
+.chat-container:not([hidden]) { display:contents; }
