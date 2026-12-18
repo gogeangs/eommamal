@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs';
 const baseline = JSON.parse(readFileSync(new URL('../../src/content/reviewBaseline.json', import.meta.url), 'utf8'));
 
+for (const lang of ['ru', 'mn', 'vi', 'uz', 'zh', 'en']) {
+  const path = new URL(`../../src/content/review/${lang}.json`, import.meta.url);
+  Object.assign(baseline, JSON.parse(readFileSync(path, 'utf8')));
+}
+
 // Never blanket-ignore a word, a rule, a new finding or a different translation.
 export function reviewWarnings(lang, e, findings) {
   const d = baseline[lang + ':' + e.key];

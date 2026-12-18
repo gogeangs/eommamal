@@ -37,6 +37,7 @@ export type ReadMode = 'both' | 'mo' | 'ko';
 export type WriteMode = 'blocks' | 'keys';
 
 export interface Progress {
+  resetAt: number;
   lang: LangId;
   langChosen: boolean; // false until the family picks their language once
   mode: ReadMode;
@@ -62,6 +63,7 @@ export interface Progress {
 }
 
 const DEFAULTS: Progress = {
+  resetAt: 0,
   lang: 'ru',
   langChosen: false,
   mode: 'both',
@@ -86,7 +88,7 @@ const DEFAULTS: Progress = {
 export const PROGRESS_DEFAULTS = DEFAULTS;
 export const KEYS = Object.keys(DEFAULTS) as (keyof Progress)[];
 /** Settings a new child copies from the child currently using the device. */
-const SHARED: (keyof Progress)[] = ['lang', 'langChosen', 'mode', 'textSize', 'dictMode', 'target', 'parentLang'];
+export const SHARED: (keyof Progress)[] = ['lang', 'langChosen', 'mode', 'textSize', 'dictMode', 'target', 'parentLang'];
 
 /* ---------- profiles ---------- */
 
@@ -228,7 +230,9 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   }, [profiles, pid, switchProfile]);
 
   const resetProfile = useCallback((id: string) => {
+    const resetAt = Math.max(Date.now(), load(id).resetAt + 1);
     clearData(id, true);
+    writeKey(prefix(id) + "resetAt", resetAt);
     if (id === pid) setP(load(id));
   }, [pid]);
 

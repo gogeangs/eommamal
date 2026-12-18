@@ -6,7 +6,7 @@
 //  · settings, reading position and tricky-word counts: the side that changed since the base wins
 //  · a child removed on one device is removed everywhere
 import { backend } from './backend';
-import { KEYS, PROGRESS_DEFAULTS, RELOAD_EVENT, load, loadProfiles, prefix, type Profile, type Progress } from './progress';
+import { SHARED, KEYS, PROGRESS_DEFAULTS, RELOAD_EVENT, load, loadProfiles, prefix, type Profile, type Progress } from './progress';
 import { PLAN_KEYS, dayKey } from './plan';
 
 interface Child { id: string; name: string; avatar: string; position: number; progress: Progress }
@@ -33,6 +33,13 @@ const same = (a: unknown, b: unknown) => stable(a) === stable(b);
 const pick = <T,>(base: T, local: T, remote: T) => (same(local, base) ? remote : local);
 
 export function mergeProgress(base: Progress, local: Progress, remote: Progress): Progress {
+  // Only combine learning records from the same reset generation.
+  if ((local.resetAt ?? 0) !== (remote.resetAt ?? 0)) {
+    const newer = (local.resetAt ?? 0) > (remote.resetAt ?? 0) ? local : remote;
+    const result = { ...PROGRESS_DEFAULTS, ...newer };
+    for (const k of SHARED) Object.assign(result, { [k]: pick(base[k], local[k], remote[k]) });
+    return result;
+  }
   const out = { ...PROGRESS_DEFAULTS, ...remote } as Progress;
   for (const k of LISTS) out[k] = [...new Set([...(local[k] ?? []), ...(remote[k] ?? [])])];
   out.days = [...new Set([...(local.days ?? []), ...(remote.days ?? [])])].sort().slice(-120);
@@ -126,6 +133,13 @@ export async function syncNow(userId: string): Promise<SyncResult> {
   else if (localSub.active && localSub.until && new Date(localSub.until) < new Date()) put(PLAN_KEYS.sub, { active: false });
 
   // 6. write back and remember this state as the next base
+  // An edit during network I/O already queued a follow-up sync. Keep it intact.
+  if (!same([...local.values()], localChildren())) return { at: Date.now(), children: localChildren().length };
+  for (const id of local.keys()) {
+    if (!merged.some(c => c.id === id)) {
+      for (const key of KEYS) localStorage.removeItem(prefix(id) + key);
+    }
+  }
   writeLocal(merged);
   put(PLAN_KEYS.first, first ?? today);
   put(PLAN_KEYS.reads, { day: today, ids: (ids as string[] | null) ?? [] });

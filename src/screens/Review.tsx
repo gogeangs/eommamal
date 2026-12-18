@@ -10,6 +10,12 @@ import type { QaDoc, QaItem } from '../lib/backend';
 import { useAccount } from '../lib/account';
 import { AccountPanel } from './AccountPanel';
 import { readReport, type Reports } from '../lib/qaReport';
+import reviewru from '../content/review/ru.json';
+import reviewmn from '../content/review/mn.json';
+import reviewvi from '../content/review/vi.json';
+import reviewuz from '../content/review/uz.json';
+import reviewzh from '../content/review/zh.json';
+import reviewen from '../content/review/en.json';
 import baseline from '../content/reviewBaseline.json';
 import { useNav } from '../nav';
 
@@ -23,7 +29,7 @@ const save = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.str
 
 const reviewLabels = { accepted: '정상 승인', revised: '수정 반영', native: '원어민 확인' };
 type ReviewKind = keyof typeof reviewLabels;
-const decisions: Record<string, { kind: string; text: string; ko: string; en: string; question: string }> = baseline;
+const decisions: Record<string, { kind: string; text: string; ko: string; en: string; question: string }> = { ...baseline, ...reviewru, ...reviewmn, ...reviewvi, ...reviewuz, ...reviewzh, ...reviewen };
 type Filter = ReviewKind | 'all' | 'todo' | 'ok' | 'fixed' | 'flag' | 'ai' | 'spell';
 const FILTERS: { id: Filter; ko: string }[] = [
   { id: 'all', ko: '전체' },
@@ -231,8 +237,8 @@ export function Review() {
           })}
         </div>
         <div className="stack">
-          <b>첫 검수 결과 · {langName.ko}</b>
-          <div className="chips" role="group" aria-label="첫 검수 결과">
+          <b>번역 검수 결과 · {langName.ko}</b>
+          <div className="chips" role="group" aria-label="번역 검수 결과">
             {(Object.keys(reviewLabels) as ReviewKind[]).map(k =>
               <button key={k} className="chip" aria-pressed={filter === k} disabled={!byKind[k]}
                 onClick={() => { setQ(''); setFilter(filter === k ? 'all' : k); }}>
@@ -293,7 +299,7 @@ export function Review() {
             <li key={e.key} className={`review-item${m ? ` is-${m.s}` : ''}`}>
               <p className="review-where">{e.where.replace(/ · [a-zA-Z]\w*$/, '')}</p>
               {d && <p className="qa-summary">
-                <b>{d.current ? reviewLabels[d.kind] : '첫 검수 이후 변경 · 다시 확인'}</b>
+                <b>{d.current ? reviewLabels[d.kind] : '검수 이후 변경 · 다시 확인'}</b>
                 {d.question && <span> · {d.question}</span>}
               </p>}
               {ko && <p className="review-ko" lang="ko"><span>한국어</span>{ko}</p>}

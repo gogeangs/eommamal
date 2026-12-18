@@ -55,7 +55,7 @@ export function ChildManager() {
     <section className="pcard stack" lang={L}>
       <div className="field">
         <label htmlFor="child-name">{g(L, 'nameLabel')}</label>
-        <input id="child-name" value={profile.name} placeholder={g(L, 'childN', { n: idx + 1 })} maxLength={12}
+        <input autoComplete="off" id="child-name" value={profile.name} placeholder={g(L, 'childN', { n: idx + 1 })} maxLength={12}
           onChange={(e) => updateProfile(profile.id, { name: e.target.value })} />
         <small>{g(L, 'nickTip')}</small>
       </div>
@@ -75,7 +75,7 @@ export function ChildManager() {
           <p className="label" style={{ margin: 0 }}>{g(L, 'addChild')}</p>
           <div className="field">
             <label htmlFor="new-child">{g(L, 'nameLabel')}</label>
-            <input id="new-child" value={newName} placeholder={g(L, 'childN', { n: profiles.length + 1 })} maxLength={12} onChange={(e) => setNewName(e.target.value)} />
+            <input autoComplete="off" id="new-child" value={newName} placeholder={g(L, 'childN', { n: profiles.length + 1 })} maxLength={12} onChange={(e) => setNewName(e.target.value)} />
           </div>
           <div className="avatar-pick" role="group" aria-label={g(L, 'picture')}>
             {AVATARS.map((a) => (
