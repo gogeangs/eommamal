@@ -1282,3 +1282,8 @@ body:has(.review-save[open]){overflow:hidden}
 .ai-book .import-actions {justify-content:center}
 .ai-book .import-actions .play {width:100%;padding:10px;line-height:1.4}
 .ai-book .form-error {width:100%;overflow-wrap:anywhere}
+.ai-book .design-row {border-top:1px solid #8885;padding-top:12px}
+.ai-book .repair-area {position:relative;touch-action:none;cursor:crosshair;overflow:hidden;user-select:none}
+.ai-book .repair-area img {display:block;pointer-events:none}
+.ai-book .repair-area span {position:absolute;outline:2px solid #ffcc35;box-shadow:0 0 0 100vw #0006;pointer-events:none}
+.ai-book summary {padding:10px 0;cursor:pointer;font-weight:700}

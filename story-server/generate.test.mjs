@@ -40,3 +40,35 @@ test('예약과 정산, 응답이 불확실한 경우 보수적으로 집계',as
   await assert.rejects(generate(draw,'dummy',ledger,async()=>{throw Error('timeout');}));
   assert.deepEqual(logs,[120,[120,55],120,[120,0],120,[120,120]]);
 });
+const src='data:image/webp;base64,'+Buffer.from('RIFF0000WEBP').toString('base64');
+const mask='data:image/png;base64,iVBORw0KGgo=';
+const character={name:'토토',look:'둥근 흰 토끼'};
+const sheets=[{...character,src}];
+test('신규 원고와 기존 원고에서 설정화용 인물을 추출',()=>{
+  const pages=Array(4).fill(draw.page);
+  const output={characters:[character],pages,title:'봄',sub:'들판',cast:'토끼'};
+  assert.deepEqual(prepare({...write,design:true}).parse(answer(output)),output);
+  const req=prepare({...output,action:'extract'});
+  assert.deepEqual(req.parse(answer(output)).characters,[character]);
+  assert.throws(()=>req.parse(answer({characters:[]})),Problem);
+  assert.match(prepare({...character,action:'sheet',quality:'medium'}).body.prompt,/반측면/);
+});
+test('설정화 참조와 마스크 수정 범위, 입력 검증',()=>{
+  const request={...draw,action:'repair',original:src,mask,sheets,note:'토끼 얼굴'};
+  const body=prepare(request).body;
+  assert.equal(body.getAll('image[]').length,2);
+  assert.equal(body.get('mask').type,'image/png');
+  assert.match(body.get('prompt'),/토토/);
+  for(const bad of [{mask:src},{original:null},{note:''},{sheets:Array(4).fill(sheets[0])}])
+    assert.throws(()=>prepare({...request,...bad}),Problem);
+  assert.equal(charge(request,{input_tokens:1000,output_tokens:1000}),57);
+});
+test('검사에는 삽화와 기준 그림이 모두 필요하며 재생성하지 않음',()=>{
+  const request={...draw,action:'audit',original:src,sheets};
+  const req=prepare(request);
+  assert.equal(req.path,'responses');
+  assert.equal(req.body.input[0].content.filter(c=>c.type==='input_image').length,2);
+  assert.equal(req.parse(answer({issue:''})).issue,'');
+  assert.throws(()=>prepare({...request,sheets:[]}),Problem);
+  assert.throws(()=>prepare({...request,original:'https://example.com'}),Problem);
+});

@@ -98,7 +98,7 @@ export function StoryImport({ existing, onCreate, onExit }: {
       <span className="k">{ai?'동화 만들기':check?'2 / 2 · 쪽 확인':'1 / 2 · 원고와 그림'}</span>
     </div>
     <header><h1>{check?title.trim():'새 동화 등록'}</h1>
-      <p className="lead">{check?'글은 그대로 두고 그림 순서만 조정할 수 있어요.':ai?'원고와 첫 그림을 확인한 뒤 나머지 삽화와 번역을 만들어요.':'제목만 입력해 시작하거나 원고와 그림을 한 번에 넣어 보세요.'}</p>
+      <p className="lead">{check?'글은 그대로 두고 그림 순서만 조정할 수 있어요.':ai?'원고와 캐릭터, 첫 그림을 확인한 뒤 나머지 삽화와 번역을 만들어요.':'제목만 입력해 시작하거나 원고와 그림을 한 번에 넣어 보세요.'}</p>
     </header>
     {!check && <div className="chips" role="group" aria-label="동화 등록 방식">
       <button className="chip" aria-pressed={!ai} disabled={!!busy} onClick={()=>{setAi(false);setError('');}}>직접 등록</button>

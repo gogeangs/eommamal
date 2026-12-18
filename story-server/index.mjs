@@ -21,7 +21,7 @@ export const storyStudio=onCall({
   const usage=db.doc('storyBudget/'+month);
   async function status(){
     const [a,b]=await db.getAll(config,usage);
-    return {month,limit:a.get('limit')??0,spent:b.get('spent')??0,held:b.get('held')??0};
+    return {studioVersion:2,month,limit:a.get('limit')??0,spent:b.get('spent')??0,held:b.get('held')??0};
   }
   try {
     if(d?.action==='status') return await status();
