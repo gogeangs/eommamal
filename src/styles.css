@@ -1273,9 +1273,12 @@ body:has(.review-save[open]){overflow:hidden}
  .import-actions .play { width:100%; }
  .import-actions { justify-content:center; }
 }
-.chat-book .play { min-height:48px; height:auto; padding:10px 20px; }
-.chat-book .play:disabled { opacity:.5; }
-.chat-book a.btn2 { display:inline-flex; align-items:center; text-decoration:none; }
-.chat-book small,.intake .admin-note { overflow-wrap:anywhere; }
-.chat-book .k { margin:0; line-height:1.6; }
-.chat-container:not([hidden]) { display:contents; }
+.ai-book {gap:16px;min-width:0}
+.ai-book progress {width:100%;accent-color:var(--leaf)}
+.ai-book small,.ai-book p {line-height:1.6;margin:0;overflow-wrap:anywhere}
+.ai-book small {color:var(--muted)}
+.ai-book img {width:100%;border-radius:12px}
+.ai-book .field textarea {min-height:90px}
+.ai-book .import-actions {justify-content:center}
+.ai-book .import-actions .play {width:100%;padding:10px;line-height:1.4}
+.ai-book .form-error {width:100%;overflow-wrap:anywhere}

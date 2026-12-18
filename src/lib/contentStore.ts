@@ -85,17 +85,20 @@ export let publishedPack: Pack = emptyPack();
 export const setPublishedPack = (p: Pack | null) => { publishedPack = p ?? emptyPack(); };
 export const previewActive = () => !!contentStore.loadPreview();
 
-/**
- * Publishes straight to the server (content admins). Pictures are not uploaded: the free server plan has no file
- * storage, so a pack with new pictures goes out as a file (content.zip → GitHub) instead.
- */
 export async function publishToServer(pack: Pack, userId: string, onStep?: (msg: string) => void): Promise<Pack> {
   const p = backend();
   if (!p) throw new Error('서버가 설정되지 않았어요.');
   const out = JSON.parse(JSON.stringify(pack)) as Pack;
   out.updated = new Date().toISOString();
-  const hasNewPictures = out.stories.some((s) => s.pages.some((pg) => pg.img?.startsWith('data:'))) || out.words.some((w) => w.img?.startsWith('data:'));
-  if (hasNewPictures) throw new Error('새 그림이 들어 있어서 서버에 바로 올릴 수 없어요. 아래 "콘텐츠 파일 내려받기"로 게시해 주세요. (글만 바꾼 경우는 서버 게시가 돼요)');
+  const images=[...out.stories.flatMap(s=>s.pages),...out.words].filter(item=>item.img?.startsWith('data:'));
+  for (const [i,item] of images.entries()) {
+    onStep?.('그림 저장 중 · '+(i+1)+' / '+images.length);
+    try {
+      const {url}=await (await p).studio<{url:string}>({action:'publishImage',src:item.img});
+      if (!url.startsWith('https://firebasestorage.googleapis.com/')) throw new Error();
+      item.img=url;
+    } catch { throw new Error('그림 저장소 연결을 확인해 주세요. 아래 콘텐츠 파일 내려받기도 사용할 수 있어요.'); }
+  }
   if (JSON.stringify(out).length > 900_000) throw new Error('내용이 너무 커서 서버에 올릴 수 없어요. 파일로 게시해 주세요.');
   onStep?.('내용 저장 중');
   const result = await (await p).publishContent(out, userId, publishedPack) || out;

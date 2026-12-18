@@ -1,5 +1,5 @@
-import { ChatBook } from './ChatBook';
-import { loadBook } from '../lib/chatBook';
+import { AiBook } from './AiBook';
+import { useAccount } from '../lib/account';
 import { useEffect, useMemo, useState } from 'react';
 import type { PackStory } from '../content/pack';
 import { scenePicture } from '../lib/imageTools';
@@ -15,8 +15,8 @@ const trimSlots = (list: (Picture|null)[], minimum:number) => {
 export function StoryImport({ existing, onCreate, onExit }: {
   existing: string[]; onCreate: (story:PackStory)=>void; onExit:()=>void;
 }) {
-  const [chatDirty,setChatDirty] = useState(false);
-  const [chat,setChat] = useState(false);
+  const acc=useAccount();
+  const [ai,setAi] = useState(false);
   const [auto] = useState(()=>storyCode(existing));
   const [id,setId] = useState('');
   const [title,setTitle] = useState('');
@@ -36,39 +36,18 @@ export function StoryImport({ existing, onCreate, onExit }: {
   const n = pictures.filter(Boolean).length;
   const dirty = !!(title || text || sub || n || busy || id);
   useEffect(()=>{
-    if (!dirty && !chatDirty) return;
+    if (!dirty) return;
     const warn = (event:BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true; };
     window.addEventListener('beforeunload',warn);
     return ()=>window.removeEventListener('beforeunload',warn);
-  },[dirty,chatDirty]);
+  },[dirty]);
   const invalid = id && (!/^[a-z]{2,20}$/.test(id) ? '영어 소문자 2~20자로 적어 주세요.' :
     existing.includes(id) || ['all','constructor','prototype'].includes(id) ? '사용할 수 없는 주소예요. 다른 이름을 적어 주세요.' : '');
   const top = () => window.scrollTo(0,0);
   const exit = () => {
     if (check) { setCheck(false); top(); return; }
-    if ((!dirty && !chatDirty) || confirm('입력한 원고와 그림을 저장하지 않고 목록으로 돌아갈까요?')) onExit();
+    if (!dirty || confirm('입력한 원고와 그림을 저장하지 않고 목록으로 돌아갈까요?')) onExit();
   };
-
-  async function importChat(files:File[],raw:string) {
-    if (busy || (dirty && !confirm('현재 입력한 원고와 그림을 가져온 동화로 바꿀까요?'))) return;
-    setBusy('원고 확인 중…'); setError('');
-    try {
-      const book=await loadBook(files,raw);
-      const next:(Picture|null)[]=[];
-      const failed:string[]=[];
-      for (const file of book.slots) {
-        if (!file) { next.push(null); continue; }
-        setBusy('그림 준비 중 · '+(next.length+1)+' / '+book.pages.length);
-        try { next.push({name:file.name,src:await scenePicture(file,'#FFF7E6','contain')}); }
-        catch { next.push(null); failed.push(file.name); }
-      }
-      setTitle(book.title); setSub(book.sub); setText(book.pages.join('\n')); setMode('lines');
-      setPictures(next); setId(''); setChatDirty(false); setChat(false); setCheck(true); top();
-      if (failed.length) setError('열리지 않은 그림을 다시 선택해 주세요. '+failed.join(', '));
-      else if (book.sorted) setError('쪽 번호가 없어 파일명 순서로 배치했어요. 그림 순서를 확인해 주세요.');
-    } catch (e) { setError(e instanceof Error ? e.message : '동화 파일을 읽지 못했어요.'); }
-    finally { setBusy(''); }
-  }
 
   async function openText(file:File) {
     if (text && !confirm('지금 입력한 원고를 파일 내용으로 바꿀까요?')) return;
@@ -116,20 +95,18 @@ export function StoryImport({ existing, onCreate, onExit }: {
   return <div className="admin intake" lang="ko">
     <div className="top">
       <button className="ghost back" disabled={!!busy} onClick={exit}>‹ {check?'원고와 그림':'목록'}</button>
-      <span className="k">{check?'2 / 2 · 쪽 확인':'1 / 2 · 원고와 그림'}</span>
+      <span className="k">{ai?'동화 만들기':check?'2 / 2 · 쪽 확인':'1 / 2 · 원고와 그림'}</span>
     </div>
     <header><h1>{check?title.trim():'새 동화 등록'}</h1>
-      <p className="lead">{check?'글은 그대로 두고 그림 순서만 조정할 수 있어요.':chat?'챗지피티에서 한글 원고와 삽화를 만든 뒤 이곳으로 가져오세요.':'제목만 입력해 시작하거나 원고와 그림을 한 번에 넣어 보세요.'}</p>
+      <p className="lead">{check?'글은 그대로 두고 그림 순서만 조정할 수 있어요.':ai?'원고와 첫 그림을 확인한 뒤 나머지 삽화와 번역을 만들어요.':'제목만 입력해 시작하거나 원고와 그림을 한 번에 넣어 보세요.'}</p>
     </header>
     {!check && <div className="chips" role="group" aria-label="동화 등록 방식">
-      <button className="chip" aria-pressed={!chat} disabled={!!busy} onClick={()=>{setChat(false);setError('');}}>직접 등록</button>
-      <button className="chip" aria-pressed={chat} disabled={!!busy} onClick={()=>{setChat(true);setError('');}}>챗지피티로 만들기</button>
+      <button className="chip" aria-pressed={!ai} disabled={!!busy} onClick={()=>{setAi(false);setError('');}}>직접 등록</button>
+      <button className="chip" aria-pressed={ai} disabled={!!busy} onClick={()=>{setAi(true);setError('');}}>AI로 동화책 만들기</button>
     </div>}
-    {!chat && error && <p role="alert" className="admin-note warn">{error}</p>}
-    {!check && (chat || chatDirty) && <div hidden={!chat} className="chat-container">
-      <ChatBook busy={busy} load={importChat} onDirty={setChatDirty}/>
-    </div>}
-    {chat ? null : !check ? <>
+    {!ai && error && <p role="alert" className="admin-note warn">{error}</p>}
+    {ai && <AiBook key={acc.userId??'guest'} busy={busy} setBusy={setBusy} onFinish={book=>onCreate({...book,id:auto})}/>}
+    {ai ? null : !check ? <>
       <section className="admin-card stack">
         <label className="field"><b>동화 제목</b><input id="ns-ko" placeholder="예: 달님을 만난 토끼" value={title} onChange={e=>setTitle(e.target.value)} /></label>
         <label className="field"><span className="label">한 줄 소개 · 선택</span><input value={sub} onChange={e=>setSub(e.target.value)} placeholder="책장에 보일 짧은 소개를 적어 주세요." /></label>
@@ -182,8 +159,7 @@ export function StoryImport({ existing, onCreate, onExit }: {
         </div>
       </article>)}
     </>}
-    {chat && error && <p role="alert" className="admin-note warn">{error}</p>}
-    {!chat && <div className="import-actions">
+    {!ai && <div className="import-actions">
       <span role="status">{busy || (check?'초안은 이 기기에만 저장돼요.':!title.trim()?'제목을 입력해 주세요.':'원고 '+pages.length+'쪽 · 그림 '+n+'장')}</span>
       <button className="play" disabled={!!busy||!!invalid||!title.trim()} onClick={()=>{
         if (check || (!pages.length && !n)) create();

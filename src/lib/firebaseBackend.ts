@@ -30,6 +30,11 @@ export function create(config: { apiKey: string; authDomain: string; projectId: 
   const fam = (uid: string) => doc(db, 'families', uid);
 
   return {
+    async studio<T>(data:Record<string,unknown>) {
+      const {getFunctions,httpsCallable}=await import('firebase/functions');
+      const call=httpsCallable<Record<string,unknown>,T>(getFunctions(app,'asia-northeast3'),'storyStudio',{timeout:305000});
+      return (await call(data)).data;
+    },
     onAuth: (cb) => onAuthStateChanged(auth, (u) => cb(u ? { uid: u.uid, email: u.email } : null)),
 
     async signInWithGoogle() {

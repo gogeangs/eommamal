@@ -520,6 +520,7 @@ function ServerPublish({ pack, onDone }: { pack: Pack; onDone: (p: Pack) => void
       <p className="k"><b>서버에 바로 게시</b> · {acc.email}</p>
       <button className="play" disabled={!!step} onClick={async () => {
         if (!allowAction(report.issues,'서버 게시')) return;
+        if (!confirm('검수한 콘텐츠와 그림을 서버에 올려 모든 사용자에게 공개할까요?')) return;
         setErr('');
         try { onDone(await publishToServer(pack, acc.userId!, setStep)); } catch (e) { setErr(e instanceof Error && /[가-힣]/.test(e.message) ? e.message : '게시하지 못했어요. 연결과 권한을 확인해 주세요.'); }
         setStep('');

@@ -16,6 +16,7 @@ export interface QaItem { k: string; h: string; /** the text that was checked */
 export interface QaDoc { updated?: string; models?: { id: string; name: string }[]; counts?: Record<string, number>; items: QaItem[] }
 
 export interface Backend {
+  studio<T>(data:Record<string,unknown>):Promise<T>;
   onAuth(cb: (u: User | null) => void): () => void;
   signInWithGoogle(): Promise<void>;
   /** e-mails a one-tap sign-in link that opens the app again */
