@@ -3,20 +3,15 @@
 // saved to the server (reviewers and admins), or handed over as a file when there is no server.
 import { useEffect, useMemo, useState } from 'react';
 import { LANGS, type LangId } from '../content';
-import { GROUPS, entries, koOf, placeholders, shippedText, type Entry, type Group } from '../content/i18n';
+import { GROUPS, entries, koOf, shippedText, type Entry, type Group } from '../content/i18n';
 import { LANG_IDS, type Pack, type ReviewMark } from '../content/pack';
 import { contentStore, loadQaFromServer, publishedPack, saveReviewToServer, setPublishedPack } from '../lib/contentStore';
 import type { QaDoc, QaItem } from '../lib/backend';
 import { useAccount } from '../lib/account';
 import { AccountPanel } from './AccountPanel';
 import { readReport, type Reports } from '../lib/qaReport';
-import reviewru from '../content/review/ru.json';
-import reviewmn from '../content/review/mn.json';
-import reviewvi from '../content/review/vi.json';
-import reviewuz from '../content/review/uz.json';
-import reviewzh from '../content/review/zh.json';
-import reviewen from '../content/review/en.json';
-import baseline from '../content/reviewBaseline.json';
+import { affected, decisions, inspect } from '../lib/liveQa';
+import { Summary, Feedback, allowAction } from '../components/LiveQa';
 import { useNav } from '../nav';
 
 type Draft = { text: Partial<Record<LangId, Record<string, string | null>>>; review: Partial<Record<LangId, Record<string, ReviewMark | null>>> };
@@ -29,10 +24,10 @@ const save = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.str
 
 const reviewLabels = { accepted: '정상 승인', revised: '수정 반영', native: '원어민 확인' };
 type ReviewKind = keyof typeof reviewLabels;
-const decisions: Record<string, { kind: string; text: string; ko: string; en: string; question: string }> = { ...baseline, ...reviewru, ...reviewmn, ...reviewvi, ...reviewuz, ...reviewzh, ...reviewen };
-type Filter = ReviewKind | 'all' | 'todo' | 'ok' | 'fixed' | 'flag' | 'ai' | 'spell';
+type Filter = ReviewKind | 'live' | 'all' | 'todo' | 'ok' | 'fixed' | 'flag' | 'ai' | 'spell';
 const FILTERS: { id: Filter; ko: string }[] = [
   { id: 'all', ko: '전체' },
+  { id: 'live', ko: '실시간 확인' },
   { id: 'todo', ko: '검수 전' },
   { id: 'fixed', ko: '고침' },
   { id: 'flag', ko: '다시 볼 것' },
@@ -96,10 +91,20 @@ export function Review() {
   const qaOf = (k: string) => { const x = qaBy.get(k); return x && x.v !== 'ok' ? x : undefined; };
 
   const all = useMemo(() => entries(), []);
+  const [preview] = useState(() => contentStore.loadPreview());
+  const pack = preview ?? publishedPack;
+  const live = useMemo(() => inspect(pack, { [lang]: draft.text[lang] }, [lang]), [pack, draft.text, lang]);
+  const underlying = useMemo(() => {
+    const raw = { ...pack, text: { ...pack.text, [lang]: {} } };
+    return inspect(raw, {}, [lang]).rows;
+  }, [pack,lang]);
+  const correction = (key:string, text:string) => underlying.get(lang+':'+key)?.text === text ? null : text;
+  const currentText = (e:Entry) => live.rows.get(lang+':'+e.key)?.text ?? e.get(lang);
+  const issues = (key:string) => live.byId.get(lang+':'+key);
   const decision = (e: Entry) => {
     const d = decisions[lang + ':' + e.key];
     if (!d) return;
-    const current = d.ko === koOf(e, lang) && d.en === (e.en ?? '') && d.text === e.get(lang);
+    const current = d.ko === koOf(e, lang) && d.en === (live.rows.get(lang+':'+e.key)?.en ?? '') && d.text === currentText(e);
     return { kind: d.kind as ReviewKind, current, question: d.question };
   };
   const byKind = { accepted: 0, revised: 0, native: 0 };
@@ -108,30 +113,31 @@ export function Review() {
     if (d) byKind[d.kind]++;
   }
   const batch = Object.hasOwnProperty.call(reviewLabels, filter);
-  const acrossGroups = batch || filter === 'ai' || filter === 'spell';
+  const acrossGroups = batch || filter === 'live' || filter === 'ai' || filter === 'spell';
   const dText = draft.text[lang] ?? {};
   const dMarks = draft.review[lang] ?? {};
   const pubMarks = publishedPack.review?.[lang] ?? {};
   const mark = (k: string): ReviewMark | undefined => (k in dMarks ? dMarks[k] ?? undefined : pubMarks[k]);
-  const pending = Object.keys(dText).length + Object.keys(dMarks).length;
+  const pending = new Set([...Object.keys(dText), ...Object.keys(dMarks)]).size;
 
   const counts = useMemo(() => {
     let done = 0, flag = 0;
-    for (const e of all) { const m = mark(e.key); if (m) { done++; if (m.s === 'flag') flag++; } }
+    for (const e of all) { const m = mark(e.key); if (m) { if (!issues(e.key)?.some(f=>f.level==='error')) done++; if (m.s === 'flag') flag++; } }
     return { done, flag, total: all.length };
-  }, [all, draft, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [all, draft, lang, live]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = all.filter((e) => {
     if (!acrossGroups && e.group !== group) return false;
     const m = mark(e.key);
     if (filter === 'todo' && m) return false;
-    if (batch) { if (decision(e)?.kind !== filter) return false; }
+    if (filter === 'live') { if (!issues(e.key)) return false; }
+    else if (batch) { if (decision(e)?.kind !== filter) return false; }
     else if (filter === 'spell') { if (!qaOf(e.key)?.rules?.some(r => r.c === 'spell')) return false; }
     else if (filter === 'ai') { if (!qaOf(e.key)) return false; }
     else if (filter !== 'all' && filter !== 'todo' && m?.s !== filter) return false;
     if (q.trim()) {
       const s = q.trim().toLowerCase();
-      return [e.where, e.get(lang), koOf(e, lang), e.en ?? ''].some((x) => x.toLowerCase().includes(s));
+      return [e.where, currentText(e), koOf(e, lang), e.en ?? ''].some((x) => x.toLowerCase().includes(s));
     }
     return true;
   });
@@ -140,9 +146,8 @@ export function Review() {
   const by = () => name.trim() || acc.email || undefined;
   const setText = (e: Entry, v: string) => {
     e.set(lang, v); // live preview on this device
-    const orig = shippedText(e.key, lang);
     setDraft((d) => ({
-      text: { ...d.text, [lang]: { ...(d.text[lang] ?? {}), [e.key]: v === orig ? null : v } },
+      text: { ...d.text, [lang]: { ...(d.text[lang] ?? {}), [e.key]: correction(e.key,v) } },
       review: { ...d.review, [lang]: { ...(d.review[lang] ?? {}), [e.key]: { s: 'fixed', by: by(), at: now() } } },
     }));
   };
@@ -152,7 +157,7 @@ export function Review() {
     const orig = shippedText(e.key, lang);
     if (orig == null) return;
     e.set(lang, orig);
-    setDraft((d) => ({ ...d, text: { ...d.text, [lang]: { ...(d.text[lang] ?? {}), [e.key]: null } } }));
+    setDraft((d) => ({ ...d, text: { ...d.text, [lang]: { ...(d.text[lang] ?? {}), [e.key]: correction(e.key,orig) } } }));
     bump((n) => n + 1);
   };
 
@@ -172,13 +177,25 @@ export function Review() {
     setPublishedPack(p);
   };
 
+  function check(action:string, backup=false, target=pack) {
+    const changes = { [lang]: dText };
+    const result = target === pack ? live : inspect(target,changes,[lang]);
+    const keys = [...Object.keys(dText), ...Object.keys(dMarks).filter(k=>dMarks[k]?.s==='ok')];
+    if (!backup && keys.some(k=>!result.rows.has(lang+':'+k))) {
+      window.alert('대상에 없는 문구가 있어요. 먼저 해당 동화나 낱말을 추가해 주세요.');
+      return false;
+    }
+    return allowAction(affected(result.issues,keys,target),action,backup);
+  }
+
   const saveServer = async () => {
+    if (!check('서버 저장',false,publishedPack)) return;
     setBusy(true); setNotice('');
     try {
       await saveReviewToServer(lang, dText, dMarks);
       absorb(); clearLang();
       setNotice('서버에 저장했어요. 앱을 다시 열면 모든 기기에 반영돼요.');
-    } catch { setNotice('서버에 저장하지 못했어요. 로그인 상태와 저장 권한을 확인해 주세요.'); }
+    } catch (e) { setNotice(e instanceof Error && e.message.startsWith('서버에서 번역') ? e.message : '서버에 저장하지 못했어요. 로그인 상태와 저장 권한을 확인해 주세요.'); }
     setBusy(false);
   };
 
@@ -189,12 +206,14 @@ export function Review() {
     for (const [k, v] of Object.entries(dText)) { if (v == null) delete t[k]; else t[k] = v; }
     for (const [k, v] of Object.entries(dMarks)) { if (v == null) delete r[k]; else r[k] = v; }
     p.text[lang] = t; p.review[lang] = r;
+    if (!check('관리 화면으로 전달',false,p)) return;
     contentStore.saveDraft(p);
-    absorb(); clearLang();
+    clearLang();
     setNotice('관리 화면 작업 내용에 넣었어요. 관리 화면 → 내려받기·게시에서 게시해 주세요.');
   };
 
   const exportFile = () => {
+    if (!check('검수 파일 내려받기',true)) return;
     download(`review-${lang}-${new Date().toISOString().slice(0, 10)}.json`,
       JSON.stringify({ kind: 'eommamal-review', lang, by: by(), at: now(), text: dText, review: dMarks }, null, 1));
     setNotice('파일을 내려받았어요. 이 파일을 운영자(biz@project30s.co.kr)에게 보내 주세요.');
@@ -204,12 +223,14 @@ export function Review() {
     try {
       const j = JSON.parse(await f.text()) as { kind?: string; lang: LangId; text?: Record<string, string | null>; review?: Record<string, ReviewMark | null> };
       if (j.kind !== 'eommamal-review' || !LANG_IDS.includes(j.lang)) throw new Error('검수 파일이 아니에요.');
+      if (Object.values(j.text ?? {}).some(v=>v!==null && typeof v!=='string')) throw new Error();
       const byKey = new Map(all.map((e) => [e.key, e]));
       for (const [k, v] of Object.entries(j.text ?? {})) { const e = byKey.get(k); if (e) e.set(j.lang, v ?? shippedText(k, j.lang) ?? e.get(j.lang)); }
       setDraft((d) => ({
         text: { ...d.text, [j.lang]: { ...(d.text[j.lang] ?? {}), ...(j.text ?? {}) } },
         review: { ...d.review, [j.lang]: { ...(d.review[j.lang] ?? {}), ...(j.review ?? {}) } },
       }));
+      setFilter('all'); setQ('');
       setLang(j.lang);
       setNotice(`${LANGS.find((l) => l.id === j.lang)?.ko} 검수 파일을 불러왔어요.`);
     } catch { setNotice('검수 파일을 불러오지 못했어요. 파일 형식을 확인해 주세요.'); }
@@ -273,6 +294,7 @@ export function Review() {
           <input id="rv-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="이름을 입력해 주세요" /></label>
       </section>
 
+      <Summary list={live.issues} total={live.rows.size} filter={()=>{setQ('');setFilter('live');}} />
       <nav className="admin-tabs" aria-label="종류">
         {GROUPS.map((g) => (
           <button key={g.id} aria-current={!acrossGroups && g.id === group ? 'page' : undefined} onClick={() => { setGroup(g.id); if (acrossGroups) setFilter('all'); }}>{g.ko}</button>
@@ -288,13 +310,12 @@ export function Review() {
       {(filter === 'ai' || filter === 'spell') && <p className="qa-summary">전체 분류 ({shown.length}) · 사전에 없는 단어도 올바른 표현일 수 있어요.</p>}
       <ol className="review-list">
         {shown.map((e) => {
-          const cur = e.get(lang);
+          const cur = currentText(e);
           const d = decision(e);
           const m = mark(e.key);
           const ko = koOf(e, lang);
           const orig = shippedText(e.key, lang);
-          const ph = e.en ? placeholders(e.en) : '';
-          const badPh = ph !== '' && placeholders(cur) !== ph;
+          const invalid = issues(e.key)?.some(f=>f.level==='error') ?? false;
           return (
             <li key={e.key} className={`review-item${m ? ` is-${m.s}` : ''}`}>
               <p className="review-where">{e.where.replace(/ · [a-zA-Z]\w*$/, '')}</p>
@@ -305,9 +326,9 @@ export function Review() {
               {ko && <p className="review-ko" lang="ko"><span>한국어</span>{ko}</p>}
               {!ko && lang !== 'en' && e.en && <p className="review-en" lang="en"><span lang="ko">영어 원문</span>{e.en}</p>}
               <label className="sr-only" htmlFor={`rv-${e.key}`}>{langName.ko}</label>
-              <textarea id={`rv-${e.key}`} lang={lang} rows={Math.min(6, Math.max(1, Math.ceil(cur.length / 38)))} value={cur}
+              <textarea aria-invalid={invalid} spellCheck disabled={busy} id={`rv-${e.key}`} lang={lang} rows={Math.min(6, Math.max(1, Math.ceil(cur.length / 38)))} value={cur}
                 onChange={(ev) => setText(e, ev.target.value)} />
-              {badPh && <p className="form-error">{ph} 표시는 그대로 두어야 해요</p>}
+              <Feedback issues={issues(e.key)} />
               {(() => {
                 const x = qaOf(e.key);
                 if (!x) return null;
@@ -337,10 +358,10 @@ export function Review() {
                   onChange={(ev) => setMark(e, { ...m, note: ev.target.value })} />
               )}
               <div className="review-actions">
-                <button className={`chip${m?.s === 'ok' ? ' on' : ''}`} aria-pressed={m?.s === 'ok'} onClick={() => setMark(e, m?.s === 'ok' ? null : { s: 'ok', by: by(), at: now() })}>✓ 확인</button>
+                <button className={`chip${m?.s === 'ok' ? ' on' : ''}`} disabled={busy || (invalid && m?.s!=='ok')} aria-pressed={m?.s === 'ok'} onClick={() => setMark(e, m?.s === 'ok' ? null : { s: 'ok', by: by(), at: now() })}>✓ 확인</button>
                 <button className={`chip${m?.s === 'flag' ? ' on' : ''}`} aria-pressed={m?.s === 'flag'} onClick={() => setMark(e, m?.s === 'flag' ? null : { s: 'flag', by: by(), at: now() })}>⚑ 다시 보기</button>
                 {orig != null && cur !== orig && <button className="ghost" onClick={() => revert(e)}>원래 글로</button>}
-                {m?.s === 'fixed' && <span className="badge-ok">고침</span>}
+                {m?.s === 'fixed' && !invalid && <span className="badge-ok">고침</span>}
                 {m?.by && <small className="review-by">{m.by}</small>}
               </div>
             </li>

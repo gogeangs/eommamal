@@ -89,16 +89,16 @@ export async function publishToServer(pack: Pack, userId: string, onStep?: (msg:
   if (hasNewPictures) throw new Error('새 그림이 들어 있어서 서버에 바로 올릴 수 없어요. 아래 "콘텐츠 파일 내려받기"로 게시해 주세요. (글만 바꾼 경우는 서버 게시가 돼요)');
   if (JSON.stringify(out).length > 900_000) throw new Error('내용이 너무 커서 서버에 올릴 수 없어요. 파일로 게시해 주세요.');
   onStep?.('내용 저장 중');
-  await (await p).publishContent(out, userId);
-  setPublishedPack(out);
-  return out;
+  const result = await (await p).publishContent(out, userId, publishedPack) || out;
+  setPublishedPack(result);
+  return result;
 }
 
 /** Saves one language's translation corrections and review marks to the server (reviewers and admins). */
 export async function saveReviewToServer(lang: LangId, texts: Record<string, string | null>, marks: Record<string, ReviewMark | null>) {
   const p = backend();
   if (!p) throw new Error('서버가 설정되지 않았어요.');
-  try { await (await p).saveReview(lang, texts, marks); }
+  try { await (await p).saveReview(lang, texts, marks, publishedPack); }
   catch (e) {
     const m = e instanceof Error ? e.message : String(e);
     throw new Error(/permission/i.test(m) ? '이 언어의 검수 권한이 없어요.' : m);

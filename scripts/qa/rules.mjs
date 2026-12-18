@@ -55,6 +55,8 @@ export function runRules(items, src) {
       const t = e.text.trim();
       const bare = t.replace(/\{\w+\}/g, ' ').replace(BRANDS, ' ').trim(); // without {name} placeholders and brand names
       const src0 = e.ko || e.en;
+      if (e.ko != null && !e.ko.trim() && (e.group === 'word' || (e.group === 'story' && !e.key.endsWith('.sub'))))
+        add(e.key, 'error', 'source', '한국어 원문이 비어 있어요.');
       if (!t) { add(e.key, 'error', 'empty', '번역이 비어 있어요.'); continue; }
       if (HANGUL.test(t)) add(e.key, 'error', 'hangul', '번역에 한국어 글자가 남아 있어요.');
       if (l !== 'en' && e.en && t === e.en.trim() && /[a-z]{3}/i.test(bare)) {
@@ -68,12 +70,14 @@ export function runRules(items, src) {
         const want = count(bare, sc.re);
         const letters = count(bare, CYR) + count(bare, LAT) + count(bare, HAN);
         // names and Latin abbreviations are fine; flag only when the wrong alphabet dominates
-        if (letters >= 3 && want / letters < 0.6) add(e.key, 'error', 'script', `${sc.name}가 아닌 글자가 대부분이에요.`);
+        if ((letters >= 3 && want / letters < 0.6) || (letters > 0 && !want && !/^[A-Z]{1,2}$/.test(bare))) add(e.key, 'error', 'script', `${sc.name}가 아닌 글자가 대부분이에요.`);
         else if (l === 'mn' && count(bare, LAT) >= 3 && count(bare, CYR) > 0) add(e.key, 'warn', 'mixed', '키릴 문자와 라틴 문자가 섞여 있어요.');
         else if (l === 'uz' && count(bare, CYR) > 0) add(e.key, 'warn', 'mixed', '우즈베크어 라틴 표기에 키릴 문자가 섞여 있어요.');
+        else if (letters > want && (count(bare, HAN) && l !== 'zh' || count(bare, CYR) && sc.re !== CYR))
+          add(e.key, 'warn', 'mixed', '다른 언어의 문자가 섞여 있어요.');
       }
 
-      const want = ph(e.en || ''), got = ph(t);
+      const want = ph(e.expected ?? e.en ?? ''), got = ph(t);
       if (want !== got) add(e.key, 'error', 'placeholder', `{…} 표시가 달라요: 원문 ${want || '없음'} / 번역 ${got || '없음'}`);
 
       // Country-specific card headings describe different content from the global English title.
@@ -103,6 +107,7 @@ export function runRules(items, src) {
         if (!page?.text) return;
         for (const w of pg.w ?? []) {
           const word = byKey.get(`word.${w}`)?.text?.trim();
+          if (!byKey.has('word.'+w)) { add(page.key,'error','missing-word','연결된 낱말 카드가 없어요. 낱말 목록을 확인해 주세요.'); continue; }
           if (!word) continue;
           // only when the Korean page itself uses the word (some page words are only in the picture)
           const koWord = byKey.get(`word.${w}`)?.ko ?? '';
@@ -113,7 +118,7 @@ export function runRules(items, src) {
           // Keep the single-letter noun ô even when the Vietnamese classifier changes.
           if (l === 'vi' && w === 'umbrella' && norm(word) === 'cái ô' &&
               /(?:^|[^\p{L}])(?:chiếc|cái) ô(?!\p{L})/u.test(norm(page.text))) continue;
-          const parts = norm(word).split(/[\s,]+/).filter((p) => p.length > 1);
+          const parts = norm(word).split(/[\s,]+/).filter((p) => p.length > 1 || (l === 'zh' && p.length));
           const hay = norm(page.text);
           if (parts.length && !parts.some((p) => hay.includes(stem(p))))
             add(page.key, 'warn', 'word', `낱말 카드 '${word}'(${w})가 이 쪽 본문에 안 보여요. 같은 뜻을 다른 말로 썼는지 확인해 주세요.`);

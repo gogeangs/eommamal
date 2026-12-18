@@ -1214,3 +1214,14 @@ button:not(.no-press):not(:disabled):active{transform:translateY(1px) scale(.97)
 .lang-list .korean-choice b { font-family: var(--ko); }
 .welcome .sheet .lang-list { margin-top: 4px; }
 @media (max-height: 760px) { .welcome .welcome-art { display: none; } }
+
+.admin .live-check { display:grid; gap:6px; padding:14px 16px; margin:12px 0; border-radius:16px; background:#eff7ef; border:1px solid #c6decf; color:#204d3d; font-size:.95rem; overflow-wrap:anywhere; }
+.live-check small { color:#475c51; line-height:1.5; }
+.live-check summary { cursor:pointer; padding:6px 0; font-weight:700; }
+.live-check ul { max-height:32vh; overflow:auto; list-style:none; margin:0; padding:0; }
+.live-check li { border-top:1px solid #cbddd1; padding:8px 0; }
+.live-check button { justify-self:start; }
+.admin .live-feedback { display:block; padding:6px 10px; border-radius:8px; font-size:.89rem; line-height:1.5; background:#fff4d6; color:#724410; overflow-wrap:anywhere; }
+.admin .live-feedback.error { background:#ffefed; color:#992d26; }
+.live-check .is-error { color:#992d26; }
+.admin [aria-invalid=true] { border-color:#b53c31; }

@@ -10,7 +10,7 @@ on:
     - cron: '17 18 * * *' # every day 03:17 KST: checks repository content
   push:
     branches: [main]
-    paths: ['src/content/**', 'src/lib/*Ui.ts', 'scripts/qa/**']
+    paths: ['public/content/pack.json', 'src/lib/liveQa.ts', 'src/content/**', 'src/lib/*Ui.ts', 'scripts/qa/**']
 permissions:
   contents: read
 concurrency:
@@ -32,7 +32,7 @@ jobs:
         env:
           QA_LANGS: ${{ inputs.langs || 'all' }}
         run: |
-          node --test scripts/qa/spell.test.mjs
+          node --test scripts/qa/spell.test.mjs scripts/qa/live.test.mjs
           node scripts/qa/check.mjs --langs="$QA_LANGS" --shipped --spell --ai=off --no-write --report=qa-report.md
       - uses: actions/upload-artifact@v4
         if: always()

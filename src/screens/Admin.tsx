@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { inspect, type Report } from '../lib/liveQa';
+import { Summary, Feedback, allowAction } from '../components/LiveQa';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight } from '../components/ui';
 import { strToU8, strFromU8, unzipSync, zipSync } from 'fflate';
 import { LANGS, STORIES, V } from '../content';
@@ -30,16 +32,6 @@ function seedStory(id: string): PackStory {
 function seedWord(id: string): PackWord {
   const w = V[id];
   return { id, ko: w.ko, ...Object.fromEntries(LANG_IDS.map((l) => [l, w[l] ?? ''])), bg: w.bg };
-}
-
-/** Empty translation fields in a story: what still needs a translator. */
-function missing(s: PackStory): number {
-  let n = 0;
-  for (const l of LANG_IDS) {
-    if (!s.title[l]) n++;
-    for (const p of s.pages) if (!p[l]) n++;
-  }
-  return n;
 }
 
 function download(name: string, data: Uint8Array | string, type: string) {
@@ -94,6 +86,8 @@ async function readPackFile(file: File): Promise<Pack> {
 
 type View = { v: 'list' } | { v: 'story'; id: string } | { v: 'words' } | { v: 'publish' };
 
+const Live = createContext<{ report: Report; edit: (key:string, lang:LangId, text:string)=>void } | null>(null);
+
 export function Admin() {
   const nav = useNav();
   const [pack, setPack] = useState<Pack>(() => contentStore.loadDraft() ?? clone(publishedPack ?? emptyPack()));
@@ -110,6 +104,24 @@ export function Admin() {
   }, [pack]);
 
   const update = (f: (p: Pack) => void) => setPack((old) => { const p = clone(old); f(p); return p; });
+
+  const report = useMemo(() => inspect(pack), [pack]);
+  const currentPack = publishedPack;
+  const published = useMemo(() => inspect(currentPack), [currentPack]);
+  const edit = (key:string, lang:LangId, text:string) => update(p => {
+    const [type,id,part] = key.split('.');
+    const story = p.stories.find(s => s.id === id);
+    const item = type === 'word' ? p.words.find(w => w.id === id)
+      : part === 'title' ? story?.title : story?.pages[Number(part.slice(1))-1];
+    if (!item) return;
+    item[lang] = text;
+    // Pack.text has precedence at startup. Never let an older correction hide this edit.
+    if (p.text?.[lang]?.[key] != null || publishedPack.text?.[lang]?.[key] != null) {
+      p.text ??= {};
+      (p.text[lang] ??= {})[key] = text;
+    }
+    if (p.review?.[lang]) delete p.review[lang]![key];
+  });
 
   const shelf = useMemo(() => {
     const ids = [...STORIES.map((s) => s.id)];
@@ -128,6 +140,7 @@ export function Admin() {
   };
 
   return (
+    <Live.Provider value={{ report, edit }}>
     <div className="admin" lang="ko">
       <div className="top">
         <button className="ghost back" onClick={() => (view.v === 'list' ? nav({ view: 'home' }) : setView({ v: 'list' }))}>
@@ -139,6 +152,11 @@ export function Admin() {
         <h1>콘텐츠 관리</h1>
         <p className="lead">동화·번역·낱말·그림을 고치고, 파일로 내려받아 게시해요. 작업 내용은 이 브라우저에 자동 저장돼요.</p>
       </header>
+      <Summary list={report.issues} total={report.rows.size} />
+      {view.v==='list' && <details>
+        <summary>게시본 검사 결과 보기 · 초안 제외</summary>
+        <Summary list={published.issues} total={published.rows.size} />
+      </details>}
       {previewActive() && <p className="admin-note">지금 이 기기는 미리 보기 중이에요. 앱 위쪽 막대의 "끝내기"로 원래 내용으로 돌아갈 수 있어요.</p>}
       {notice && <p className="admin-note warn" role="alert">{notice}</p>}
 
@@ -163,7 +181,7 @@ export function Admin() {
                     {s.pages}쪽
                     {s.isNew ? ' · 새 동화' : s.edited ? ' · 고친 내용 있음' : ''}
                     {s.ps?.hidden ? ' · 숨김' : ''}
-                    {s.ps && missing(s.ps) ? ` · 번역 빈칸 ${missing(s.ps)}` : ''}
+                    {report.issues.some(f=>f.key.startsWith('story.'+s.id+'.')) && ' · 번역 확인 필요'}
                   </small>
                 </span>
                 <ChevronRight className="go-arrow" />
@@ -198,7 +216,7 @@ export function Admin() {
             <li><b>콘텐츠 파일을 내려받아요.</b> 그림까지 모두 담긴 압축 파일(content.zip)이에요.</li>
             <li><b>게시해요.</b> 압축을 풀면 나오는 <code>content</code> 폴더를 깃허브 저장소의 <code>public</code> 폴더에 그대로 올려 주세요(public/content/…). 몇 분 뒤 모든 사람의 앱에 반영돼요.</li>
           </ol>
-          <button className="play" onClick={() => download('content.zip', buildZip(pack), 'application/zip')}>콘텐츠 파일 내려받기 (content.zip)</button>
+          <button className="play" onClick={() => { if (allowAction(report.issues,'파일 내려받기',true)) download('content.zip', buildZip(pack), 'application/zip'); }}>콘텐츠 파일 내려받기 (content.zip)</button>
           <label className="btn2 file-btn">
             이전에 받은 파일 불러오기 (.zip / pack.json)
             <input type="file" accept=".zip,.json" onChange={async (e) => {
@@ -225,6 +243,7 @@ export function Admin() {
         </section>
       )}
     </div>
+    </Live.Provider>
   );
 }
 
@@ -250,24 +269,30 @@ function NewStory({ existing, onCreate }: { existing: string[]; onCreate: (id: s
   );
 }
 
-function LangFields({ value, onChange, multiline = false, idPrefix }: {
-  value: Partial<Record<LangId | 'ko', string>>;
-  onChange: (l: LangId, v: string) => void;
+function LangFields({ field, multiline = false, idPrefix }: {
+  field: string;
   multiline?: boolean;
   idPrefix: string;
 }) {
-  const empty = LANG_IDS.filter((l) => !value[l]).length;
+  const {report,edit} = useContext(Live)!;
+  const count = LANG_IDS.filter(l => report.byId.has(l+':'+field)).length;
   return (
     <details className="lang-fields">
-      <summary>번역 6개 언어 {empty ? <em className="badge-warn">빈칸 {empty}</em> : <em className="badge-ok">모두 채움</em>}</summary>
-      {LANG_IDS.map((l) => (
-        <label key={l} className="field" htmlFor={`${idPrefix}-${l}`}>
+      <summary>번역 6개 언어 {count ? <em className="badge-warn">확인 필요 {count}개</em> : <em className="badge-ok">검사 통과</em>}</summary>
+      {LANG_IDS.map(l => {
+        const id = l+':'+field;
+        const issues = report.byId.get(id);
+        const props = {
+          id:idPrefix+'-'+l, lang:l, spellCheck:true, value:report.rows.get(id)?.text ?? '',
+          'aria-invalid':issues?.some(f=>f.level==='error') ?? false,
+          onChange:(e:React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>)=>edit(field,l,e.target.value),
+        };
+        return <label key={l} className="field" htmlFor={props.id}>
           <span className="label">{LANG_KO[l]}</span>
-          {multiline
-            ? <textarea id={`${idPrefix}-${l}`} lang={l} rows={2} value={value[l] ?? ''} onChange={(e) => onChange(l, e.target.value)} />
-            : <input id={`${idPrefix}-${l}`} lang={l} value={value[l] ?? ''} onChange={(e) => onChange(l, e.target.value)} />}
-        </label>
-      ))}
+          {multiline ? <textarea {...props} rows={2} /> : <input {...props} />}
+          <Feedback issues={issues} />
+        </label>;
+      })}
     </details>
   );
 }
@@ -298,7 +323,7 @@ function StoryEditor({ story, pack, builtIn, onChange, onDiscard }: {
       <div className="admin-card stack">
         <label className="field" htmlFor="st-ko"><span className="label">한국어 제목</span>
           <input id="st-ko" value={story.title.ko} onChange={(e) => onChange((s) => { s.title.ko = e.target.value; })} /></label>
-        <LangFields idPrefix="st-title" value={story.title} onChange={(l, v) => onChange((s) => { s.title[l] = v; })} />
+        <LangFields idPrefix="st-title" field={`story.${story.id}.title`} />
         <label className="field" htmlFor="st-sub"><span className="label">한 줄 소개 (한국어)</span>
           <input id="st-sub" value={story.sub ?? ''} onChange={(e) => onChange((s) => { s.sub = e.target.value; })} placeholder="예: 정직한 나무꾼 이야기" /></label>
         <div className="row admin-flags">
@@ -336,7 +361,7 @@ function StoryEditor({ story, pack, builtIn, onChange, onDiscard }: {
             <div className="stack" style={{ minWidth: 0, flex: 1 }}>
               <label className="field" htmlFor={`pg-${i}-ko`}><span className="label">한국어 문장</span>
                 <textarea id={`pg-${i}-ko`} rows={2} value={pg.ko} onChange={(e) => onChange((s) => { s.pages[i].ko = e.target.value; })} /></label>
-              <LangFields idPrefix={`pg-${i}`} multiline value={pg} onChange={(l, v) => onChange((s) => { s.pages[i][l] = v; })} />
+              <LangFields idPrefix={`pg-${i}`} multiline field={`story.${story.id}.p${i+1}`} />
             </div>
           </div>
           <WordPicker words={words} value={pg.w ?? []} onChange={(w) => onChange((s) => { s.pages[i].w = w; })} />
@@ -450,7 +475,7 @@ function WordsEditor({ pack, update }: { pack: Pack; update: (f: (p: Pack) => vo
               <label className="bg-pick">타일 배경색 <input type="color" value={w.bg ?? '#EAF2F7'} onChange={(e) => update((p) => { p.words.find((x) => x.id === w.id)!.bg = e.target.value; })} aria-label="타일 배경색" /></label>
             </div>
           </div>
-          <LangFields idPrefix="w" value={w} onChange={(l, v) => update((p) => { p.words.find((x) => x.id === w.id)![l] = v; })} />
+          <LangFields idPrefix="w" field={`word.${w.id}`} />
           <button className="ghost danger" onClick={() => { update((p) => { p.words = p.words.filter((x) => x.id !== w.id); }); setSel(null); }}>
             {V[w.id] ? '이 낱말에서 고친 내용 버리기' : '이 새 낱말 지우기'}
           </button>
@@ -463,6 +488,7 @@ function WordsEditor({ pack, update }: { pack: Pack; update: (f: (p: Pack) => vo
 /** Publish straight to the server, for signed-in content admins. Hidden when the app has no server. */
 function ServerPublish({ pack, onDone }: { pack: Pack; onDone: (p: Pack) => void }) {
   const acc = useAccount();
+  const {report} = useContext(Live)!;
   const [step, setStep] = useState('');
   const [err, setErr] = useState('');
   if (!acc.enabled) return null;
@@ -472,6 +498,7 @@ function ServerPublish({ pack, onDone }: { pack: Pack; onDone: (p: Pack) => void
     <div className="admin-card stack">
       <p className="k"><b>서버에 바로 게시</b> · {acc.email}</p>
       <button className="play" disabled={!!step} onClick={async () => {
+        if (!allowAction(report.issues,'서버 게시')) return;
         setErr('');
         try { onDone(await publishToServer(pack, acc.userId!, setStep)); } catch (e) { setErr(e instanceof Error && /[가-힣]/.test(e.message) ? e.message : '게시하지 못했어요. 연결과 권한을 확인해 주세요.'); }
         setStep('');

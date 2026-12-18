@@ -14,9 +14,10 @@ import {
 } from 'firebase/auth';
 import {
   FieldPath, arrayUnion, deleteDoc, deleteField, doc, getDoc, getDocs, collection, getFirestore, runTransaction,
-  serverTimestamp, setDoc, updateDoc, writeBatch,
+  serverTimestamp, setDoc, writeBatch,
 } from 'firebase/firestore';
 import type { Backend, ChildRow, QaDoc } from './backend';
+import { affected, conflict, inspect, verifyPublication } from './liveQa';
 import type { Pack } from '../content/pack';
 
 const EMAIL_KEY = 'emb-signin-email';
@@ -128,9 +129,9 @@ export function create(config: { apiKey: string; authDomain: string; projectId: 
       return d && d.version === 1 ? d : null;
     },
 
-    async publishContent(pack, uid) {
+    async publishContent(pack, uid, opened) {
       const ref = doc(db, 'content', 'main');
-      await runTransaction(db, async (tx) => {
+      return runTransaction(db, async (tx) => {
         const cur = (await tx.get(ref)).data() as Pack | undefined;
         const out: Pack = JSON.parse(JSON.stringify(pack));
         // Reviewers may have saved fixes since this draft started: theirs first, then the draft's.
@@ -139,7 +140,9 @@ export function create(config: { apiKey: string; authDomain: string; projectId: 
           for (const src of [cur?.[f], out[f]]) for (const [l, m] of Object.entries(src ?? {})) merged[l] = { ...(merged[l] ?? {}), ...(m ?? {}) };
           (out as unknown as Record<string, unknown>)[f] = merged;
         }
+        verifyPublication(pack,out,cur,opened);
         tx.set(ref, { ...out, updatedBy: uid });
+        return out;
       });
     },
 
@@ -148,7 +151,7 @@ export function create(config: { apiKey: string; authDomain: string; projectId: 
       return d.exists() ? (d.data() as QaDoc) : null;
     },
 
-    async saveReview(lang, texts, marks) {
+    async saveReview(lang, texts, marks, opened) {
       const ref = doc(db, 'content', 'main');
       if (!(await getDoc(ref)).exists()) await setDoc(ref, { version: 1, stories: [], words: [], text: {}, review: {} }, { merge: true });
       // Field paths per key ("story.star.p1" contains dots, so each key is one path segment).
@@ -157,7 +160,19 @@ export function create(config: { apiKey: string; authDomain: string; projectId: 
       for (const [k, v] of Object.entries(marks)) args.push(new FieldPath('review', lang, k), v == null ? deleteField() : v);
       args.push('updated', new Date().toISOString());
       const [first, firstVal, ...rest] = args;
-      await updateDoc(ref, first as FieldPath, firstVal, ...rest);
+      await runTransaction(db, async tx => {
+        const cur = (await tx.get(ref)).data() as Pack | undefined;
+        if (!cur) throw conflict();
+        const keys = [...Object.keys(texts), ...Object.keys(marks).filter(k=>marks[k]?.s==='ok')];
+        const actual = inspect(cur, { [lang]:texts }, [lang]);
+        if (keys.some(k=>cur.text?.[lang]?.[k] !== opened.text?.[lang]?.[k]) ||
+            affected(actual.issues,keys,cur).some(f=>f.level==='error')) throw conflict();
+        if (cur.updated !== opened.updated) {
+          const expected = inspect(opened, { [lang]:texts }, [lang]);
+          if (keys.some(k=>JSON.stringify(actual.rows.get(lang+':'+k)) !== JSON.stringify(expected.rows.get(lang+':'+k)))) throw conflict();
+        }
+        tx.update(ref, first as FieldPath, firstVal, ...rest);
+      });
     },
   };
 }

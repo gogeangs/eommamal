@@ -1,3 +1,4 @@
+import { captureQaSource } from './content/qaPack';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
@@ -21,6 +22,7 @@ function hideSplash() {
 }
 
 async function boot() {
+  captureQaSource();
   // Published content pack first, then this device's preview (from the admin screen) on top.
   const published = await contentStore.loadPublished();
   setPublishedPack(published);

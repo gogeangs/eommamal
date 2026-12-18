@@ -11,8 +11,8 @@
 // Environment: GEMINI_API_KEY, OPENAI_API_KEY (either or both), FIREBASE_SERVICE_ACCOUNT (JSON key),
 //              GEMINI_MODEL, OPENAI_MODEL (optional).
 import { createHash } from 'node:crypto';
-import { appendFileSync, writeFileSync } from 'node:fs';
-import { collect, loadSource } from './load.mjs';
+import { appendFileSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { loadSource } from './load.mjs';
 import { runRules } from './rules.mjs';
 import { reviewWarnings } from './decisions.mjs';
 import { gemini, judgeAll, LANG_NAME, mock, openai } from './ai.mjs';
@@ -23,23 +23,27 @@ const log = (...a) => console.log(...a);
 const hash = (e) => createHash('sha1').update(`${e.ko}\u0001${e.en}\u0001${e.text}`).digest('base64url').slice(0, 12);
 
 const src = await loadSource();
-const sa = process.argv.includes('--shipped') ? null : serviceAccount();
+const packPath = arg('pack', '');
+const sa = packPath || process.argv.includes('--shipped') ? null : serviceAccount();
 const db = sa ? await firestore(sa) : null;
 log(db ? `Firestore: ${sa.project_id}` : 'Firestore: not configured (report only)');
 
 const content = db ? await db.get('content/main') : null;
-const items = collect(src, content?.text ?? {});
+const path = packPath || 'public/content/pack.json';
+const pack = content ?? (packPath || existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : { stories:[], words:[] });
+const snapshot = src.collectPack(pack);
+const { items } = snapshot;
 const langsArg = String(arg('langs', 'all'));
 const langs = langsArg === 'all' ? src.LANG_IDS : langsArg.split(',').filter((l) => src.LANG_IDS.includes(l));
 
-const aiMode = String(arg('ai', 'auto'));
+const aiMode = packPath ? 'off' : String(arg('ai', 'off'));
 const reviewers = aiMode === 'off' ? [] : aiMode === 'mock' ? [mock('g'), mock('o')] : [
   process.env.GEMINI_API_KEY && gemini(process.env.GEMINI_API_KEY),
   process.env.OPENAI_API_KEY && openai(process.env.OPENAI_API_KEY),
 ].filter(Boolean);
 log(`AI reviewers: ${reviewers.map((r) => r.name).join(', ') || 'none (rule checks only)'}`);
 
-const rules = runRules(items, src);
+const rules = runRules(items, snapshot);
 if (!langs.length) throw new Error('No valid language selected');
 const spell = process.argv.includes('--spell');
 if (spell) {

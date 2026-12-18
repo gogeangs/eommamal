@@ -40,9 +40,9 @@ export interface Backend {
 
   loadContent(): Promise<Pack | null>;
   /** whole-pack publish (admins); keeps translation fixes reviewers saved meanwhile */
-  publishContent(pack: Pack, uid: string): Promise<void>;
+  publishContent(pack: Pack, uid: string, opened: Pack): Promise<Pack | void>;
   /** merges one language's corrections and marks key by key (reviewers of that language, admins) */
-  saveReview(lang: LangId, texts: Record<string, string | null>, marks: Record<string, ReviewMark | null>): Promise<void>;
+  saveReview(lang: LangId, texts: Record<string, string | null>, marks: Record<string, ReviewMark | null>, opened: Pack): Promise<void>;
   /** translation cross-check results for one language (admins, and reviewers of that language) */
   loadQa(lang: LangId): Promise<QaDoc | null>;
 }
