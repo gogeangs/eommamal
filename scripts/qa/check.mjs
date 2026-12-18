@@ -22,7 +22,7 @@ const log = (...a) => console.log(...a);
 const hash = (e) => createHash('sha1').update(`${e.ko}\u0001${e.en}\u0001${e.text}`).digest('base64url').slice(0, 12);
 
 const src = await loadSource();
-const sa = serviceAccount();
+const sa = process.argv.includes('--shipped') ? null : serviceAccount();
 const db = sa ? await firestore(sa) : null;
 log(db ? `Firestore: ${sa.project_id}` : 'Firestore: not configured (report only)');
 
@@ -39,6 +39,16 @@ const reviewers = aiMode === 'off' ? [] : aiMode === 'mock' ? [mock('g'), mock('
 log(`AI reviewers: ${reviewers.map((r) => r.name).join(', ') || 'none (rule checks only)'}`);
 
 const rules = runRules(items, src);
+if (!langs.length) throw new Error('No valid language selected');
+const spell = process.argv.includes('--spell');
+if (spell) {
+  const { spellRules } = await import('./spell.mjs');
+  for (const lang of new Set(langs)) {
+    const extra = await spellRules(lang, items[lang]);
+    rules[lang].push(...extra);
+    log(lang, lang === 'zh' ? 'rules only' : 'Hunspell warnings: ' + extra.length);
+  }
+}
 const force = !!arg('force', false);
 const write = !arg('no-write', false) && !!db;
 const summary = [];
@@ -99,18 +109,17 @@ for (const lang of langs) {
 
 // Report (Korean): counts and the lines to look at first
 const byName = new Map(items[langs[0]]?.map((e) => [e.key, e.where]) ?? []);
-let md = `# 번역 교차 검사 결과\n\n- 검사: ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC\n- AI: ${reviewers.map((r) => r.name).join(', ') || '없음 (규칙 검사만)'}\n\n| 언어 | 문제 없음 | 확인 필요 | 오류 |\n|---|---|---|---|\n`;
+let md = `# 번역 교차 검사 결과\n\n- 검사: ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC\n- AI: ${reviewers.map((r) => r.name).join(', ') || '없음'}\n- 맞춤법: ${spell ? 'Hunspell (중국어는 규칙만 검사) · 사전 미등록은 오류 확정이 아닙니다.' : '사용 안 함'}\n\n| 언어 | 문제 없음 | 확인 필요 | 오류 |\n|---|---|---|---|\n`;
 for (const s of summary) md += `| ${LANG_NAME[s.lang]} | ${s.counts.ok} | ${s.counts.check} | ${s.counts.error} |\n`;
 for (const s of summary) {
   const bad = s.out.filter((r) => r.v !== 'ok').sort((a, b) => (a.v === 'error' ? -1 : 1) - (b.v === 'error' ? -1 : 1));
   if (!bad.length) continue;
   md += `\n## ${LANG_NAME[s.lang]} (${bad.length})\n\n`;
-  for (const r of bad.slice(0, 40)) {
+  for (const r of bad) {
     const text = items[s.lang].find((e) => e.key === r.k)?.text ?? '';
     const why = [...(r.rules ?? []).map((f) => f.m), ...Object.entries(r.ai ?? {}).filter(([, x]) => x.rk).map(([id, x]) => `${id === 'g' ? 'Gemini' : id === 'o' ? 'GPT' : id} ${x.s}점: ${x.rk}`)];
     md += `- ${r.v === 'error' ? '🔴' : '🟡'} **${byName.get(r.k) ?? r.k}** — ${text.slice(0, 80)}\n  - ${why.join('\n  - ') || '두 AI의 점수가 크게 달라요'}\n`;
   }
-  if (bad.length > 40) md += `- … 외 ${bad.length - 40}개는 앱의 번역 검수 화면에서 볼 수 있어요.\n`;
 }
 const reportPath = arg('report', null);
 if (reportPath) { writeFileSync(String(reportPath), md); writeFileSync(String(reportPath).replace(/\.md$/, '.json'), JSON.stringify(full, null, 1)); log(`\nreport: ${reportPath}`); }

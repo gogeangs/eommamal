@@ -108,6 +108,9 @@ export function runRules(items, src) {
           const norm = (x) => x.toLowerCase().normalize('NFC').replace(/ё/g, 'е');
           // endings change (звезда → звёздочка, друг → друзья), so compare only the start of the word
           const stem = (x) => (l === 'zh' ? x.slice(0, Math.min(2, x.length)) : x.slice(0, Math.max(3, Math.min(x.length - 1, Math.ceil(x.length * 0.6)))));
+          // Keep the single-letter noun ô even when the Vietnamese classifier changes.
+          if (l === 'vi' && w === 'umbrella' && norm(word) === 'cái ô' &&
+              /(?:^|[^\p{L}])(?:chiếc|cái) ô(?!\p{L})/u.test(norm(page.text))) continue;
           const parts = norm(word).split(/[\s,]+/).filter((p) => p.length > 1);
           const hay = norm(page.text);
           if (parts.length && !parts.some((p) => hay.includes(stem(p))))

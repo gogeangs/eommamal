@@ -1,19 +1,13 @@
 name: Translation cross-check
-# Checks every translation with rules and two AI reviewers (Gemini + OpenAI) and saves the results to
-# Firestore (qa/{lang}), where the app's translation review screen shows them. See docs/TRANSLATION_QA.md.
-# Only new or changed texts are sent to the AI, so repeated runs cost almost nothing.
+# Only shipped content. No app credentials, external AI or database writes.
 on:
   workflow_dispatch:
     inputs:
       langs:
         description: 'Languages (all, or e.g. mn,uz)'
         default: all
-      force:
-        description: 'Check everything again, even unchanged texts'
-        type: boolean
-        default: false
   schedule:
-    - cron: '17 18 * * *' # every day 03:17 KST: picks up corrections saved in the review screen
+    - cron: '17 18 * * *' # every day 03:17 KST: checks repository content
   push:
     branches: [main]
     paths: ['src/content/**', 'src/lib/*Ui.ts', 'scripts/qa/**']
@@ -33,18 +27,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm ci --prefix scripts/qa --ignore-scripts
       - name: Check translations
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
-          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
-        run: >
-          node scripts/qa/check.mjs
-          --langs=${{ github.event.inputs.langs || 'all' }}
-          ${{ github.event.inputs.force == 'true' && '--force' || '' }}
-          --report=qa-report.md
+          QA_LANGS: ${{ inputs.langs || 'all' }}
+        run: |
+          node --test scripts/qa/spell.test.mjs
+          node scripts/qa/check.mjs --langs="$QA_LANGS" --shipped --spell --ai=off --no-write --report=qa-report.md
       - uses: actions/upload-artifact@v4
         if: always()
         with:

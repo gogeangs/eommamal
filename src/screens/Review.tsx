@@ -9,6 +9,7 @@ import { contentStore, loadQaFromServer, publishedPack, saveReviewToServer, setP
 import type { QaDoc, QaItem } from '../lib/backend';
 import { useAccount } from '../lib/account';
 import { AccountPanel } from './AccountPanel';
+import { readReport, type Reports } from '../lib/qaReport';
 import { useNav } from '../nav';
 
 type Draft = { text: Partial<Record<LangId, Record<string, string | null>>>; review: Partial<Record<LangId, Record<string, ReviewMark | null>>> };
@@ -19,14 +20,15 @@ const LANG_KEY = 'emb-review-lang';
 const load = <T,>(k: string, f: T): T => { try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : f; } catch { return f; } };
 const save = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* full */ } };
 
-type Filter = 'all' | 'todo' | 'ok' | 'fixed' | 'flag' | 'ai';
+type Filter = 'all' | 'todo' | 'ok' | 'fixed' | 'flag' | 'ai' | 'spell';
 const FILTERS: { id: Filter; ko: string; en: string }[] = [
   { id: 'all', ko: '전체', en: 'All' },
   { id: 'todo', ko: '검수 전', en: 'To check' },
   { id: 'fixed', ko: '고침', en: 'Fixed' },
   { id: 'flag', ko: '다시 볼 것', en: 'Flagged' },
   { id: 'ok', ko: '확인함', en: 'OK' },
-  { id: 'ai', ko: 'AI가 확인 요청', en: 'AI flagged' },
+  { id: 'ai', ko: '자동 검사', en: 'Auto checks' },
+  { id: 'spell', ko: '맞춤법', en: 'Spelling' },
 ];
 
 const AI_NAME: Record<string, string> = { g: 'Gemini', o: 'GPT' };
@@ -51,7 +53,22 @@ export function Review() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [, bump] = useState(0);
-  const [qa, setQa] = useState<QaDoc | null>(null);
+  const [serverQa, setQa] = useState<QaDoc | null>(null);
+  const [reports, setReports] = useState<Reports | null>(null);
+  const qa = reports ? reports[lang] : serverQa;
+  async function openReport(file: File) {
+    try {
+      if (file.size > 5_000_000) throw new Error();
+      const data = readReport(await file.text());
+      setReports(data);
+      if (!data[lang]) setLang(LANG_IDS.find(l => data[l])!);
+      setFilter('ai');
+      setQ('');
+      setNotice('');
+    } catch {
+      setNotice('검사 보고서를 읽지 못했어요. qa-report.json 파일을 확인해 주세요. · Invalid report');
+    }
+  }
 
   useEffect(() => save(DRAFT_KEY, draft), [draft]);
   useEffect(() => save(NAME_KEY, name), [name]);
@@ -82,10 +99,11 @@ export function Review() {
   }, [all, draft, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = all.filter((e) => {
-    if (e.group !== group) return false;
+    if (filter !== 'ai' && filter !== 'spell' && e.group !== group) return false;
     const m = mark(e.key);
     if (filter === 'todo' && m) return false;
-    if (filter === 'ai') { if (!qaOf(e.key)) return false; }
+    if (filter === 'spell') { if (!qaOf(e.key)?.rules?.some(r => r.c === 'spell')) return false; }
+    else if (filter === 'ai') { if (!qaOf(e.key)) return false; }
     else if (filter !== 'all' && filter !== 'todo' && m?.s !== filter) return false;
     if (q.trim()) {
       const s = q.trim().toLowerCase();
@@ -192,17 +210,26 @@ export function Review() {
         <div className="chips" role="group" aria-label="언어">
           {LANG_IDS.map((l) => {
             const L = LANGS.find((x) => x.id === l)!;
-            return <button key={l} className="chip" aria-pressed={l === lang} onClick={() => setLang(l)}><span lang={l}>{L.name}</span><small>{L.ko}</small></button>;
+            return <button key={l} className="chip" aria-pressed={l === lang} onClick={() => { setLang(l); if (!reports?.[l]) setFilter('all'); }}><span lang={l}>{L.name}</span><small>{L.ko}</small></button>;
           })}
         </div>
         <div className="review-progress">
           <b>{counts.done} / {counts.total}</b> 검수함 · reviewed{counts.flag ? ` · ⚑ ${counts.flag}` : ''}
           <div className="mini-bar"><i style={{ width: `${(counts.done / Math.max(1, counts.total)) * 100}%` }} /></div>
         </div>
+        <div className="chips">
+          <label className="btn2 small">검사 결과 열기 · Open qa-report.json
+            <input type="file" accept=".json" className="sr-only" onChange={ev => {
+              const f = ev.target.files?.[0]; if (f) void openReport(f); ev.target.value = '';
+            }} />
+          </label>
+          {reports && <button className="btn2 small" onClick={() => { setReports(null); setFilter('all'); }}>보고서 닫기 · Close report</button>}
+        </div>
+        {reports && !qa && <p>이 언어의 검사 결과가 없습니다. · Language not included</p>}
         {qa && (
           <p className="qa-summary">
-            AI 교차 검사 · AI cross-check: <b className="qa-err">오류 {qa.counts?.error ?? 0}</b> · <b className="qa-chk">확인 필요 {qa.counts?.check ?? 0}</b>
-            {qa.updated ? <small> · {qa.updated.slice(0, 10)} ({(qa.models ?? []).map((m) => m.name).join(', ') || '규칙 검사'})</small> : null}
+            {reports ? '파일 검사 결과 · Local report' : '자동 검사 · Auto checks'} · <b className="qa-err">오류 {qa.counts?.error ?? 0}</b> · <b className="qa-chk">확인 필요 {qa.counts?.check ?? 0}</b>
+            {qa.updated ? <small> · {qa.updated.slice(0, 10)} ({(qa.models ?? []).map((m) => m.name).join(', ') || (reports ? '파일' : '규칙 검사')})</small> : null}
           </p>
         )}
         <label className="field" htmlFor="rv-name"><span className="label">검수자 이름 · Your name</span>
@@ -211,16 +238,17 @@ export function Review() {
 
       <nav className="admin-tabs" aria-label="종류">
         {GROUPS.map((g) => (
-          <button key={g.id} aria-current={g.id === group ? 'page' : undefined} onClick={() => setGroup(g.id)}>{g.ko} <small>{g.en}</small></button>
+          <button key={g.id} aria-current={filter !== 'ai' && filter !== 'spell' && g.id === group ? 'page' : undefined} onClick={() => { setGroup(g.id); if (filter === 'ai' || filter === 'spell') setFilter('all'); }}>{g.ko} <small>{g.en}</small></button>
         ))}
       </nav>
       <div className="review-tools">
         <div className="chips" role="group" aria-label="상태">
-          {FILTERS.filter((f) => f.id !== 'ai' || qa).map((f) => <button key={f.id} className="chip" aria-pressed={f.id === filter} onClick={() => setFilter(f.id)}>{f.ko}<small>{f.en}</small></button>)}
+          {FILTERS.filter((f) => (f.id !== 'ai' && f.id !== 'spell') || qa).map((f) => <button key={f.id} className="chip" aria-pressed={f.id === filter} onClick={() => setFilter(f.id)}>{f.ko}<small>{f.en}</small></button>)}
         </div>
         <input className="review-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="찾기 · Search" aria-label="찾기" />
       </div>
 
+      {(filter === 'ai' || filter === 'spell') && <p className="qa-summary">전체 분류 · All categories ({shown.length}) · 사전 미등록은 오타로 확정된 것이 아닙니다.</p>}
       <ol className="review-list">
         {shown.map((e) => {
           const cur = e.get(lang);
@@ -244,7 +272,7 @@ export function Review() {
                 const stale = x.t != null && x.t !== cur;
                 return (
                   <div className={`qa-box qa-${x.v}`} role="note">
-                    <p className="qa-head">{x.v === 'error' ? '오류 가능성 높음 · Likely wrong' : 'AI가 확인을 요청했어요 · Please check'}
+                    <p className="qa-head">{x.v === 'error' ? '오류 가능성 높음 · Likely wrong' : '확인 필요 · Please check'}
                       {x.split && <small> · 두 AI 의견이 달라요 · reviewers disagree</small>}
                       {stale && <small> · 검사 뒤 글이 바뀌었어요 · changed since the check</small>}</p>
                     {x.rules?.map((f, i) => <p key={i} className="qa-rule">• {f.m}</p>)}
