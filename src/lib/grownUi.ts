@@ -710,8 +710,8 @@ let grownOverride: 'ko' | null = null;
 export const setGrownKorean = (on: boolean) => { grownOverride = on ? 'ko' : null; };
 export const grownKorean = () => grownOverride === 'ko';
 
-export function g(lang: LangId, key: Key, vars: Record<string, string | number> = {}) {
-  const s = (grownOverride === 'ko' ? KO : ALL[lang] ?? EN)[key] ?? EN[key];
+export function g(lang: LangId | 'ko', key: Key, vars: Record<string, string | number> = {}) {
+  const s = (lang === 'ko' || grownOverride === 'ko' ? KO : ALL[lang] ?? EN)[key] ?? EN[key];
   return s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
 }
 

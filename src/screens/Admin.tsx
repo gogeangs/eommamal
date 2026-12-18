@@ -69,7 +69,7 @@ function buildZip(pack: Pack): Uint8Array {
   for (const w of out.words) w.img = store(w.img, `word-${w.id}`);
   files['content/pack.json'] = strToU8(JSON.stringify(out, null, 1));
   files['content/README.txt'] = strToU8(
-    '엄마말 그림책 콘텐츠 파일\n\n이 content 폴더를 GitHub 저장소의 public 폴더 안에 그대로 올리면 (public/content/...) 몇 분 뒤 앱에 반영돼요.\n',
+    '엄마말 그림책 콘텐츠 파일\n\n이 content 폴더를 깃허브 저장소의 public 폴더 안에 그대로 올리면 (public/content/...) 몇 분 뒤 앱에 반영돼요.\n',
   );
   return zipSync(files, { level: 6 });
 }
@@ -128,7 +128,7 @@ export function Admin() {
   };
 
   return (
-    <div className="admin">
+    <div className="admin" lang="ko">
       <div className="top">
         <button className="ghost back" onClick={() => (view.v === 'list' ? nav({ view: 'home' }) : setView({ v: 'list' }))}>
           {view.v === 'list' ? '‹ 앱으로' : '‹ 목록'}
@@ -160,7 +160,7 @@ export function Admin() {
                 <span className="admin-row-text">
                   <b>{s.title}</b>
                   <small>
-                    {s.id} · {s.pages}쪽
+                    {s.pages}쪽
                     {s.isNew ? ' · 새 동화' : s.edited ? ' · 고친 내용 있음' : ''}
                     {s.ps?.hidden ? ' · 숨김' : ''}
                     {s.ps && missing(s.ps) ? ` · 번역 빈칸 ${missing(s.ps)}` : ''}
@@ -196,14 +196,14 @@ export function Admin() {
           <ol className="admin-steps">
             <li><b>미리 보기로 확인해요.</b> 위쪽 "이 기기에서 미리 보기"를 누르면 이 휴대폰·컴퓨터에서만 바뀐 내용으로 앱이 열려요.</li>
             <li><b>콘텐츠 파일을 내려받아요.</b> 그림까지 모두 담긴 압축 파일(content.zip)이에요.</li>
-            <li><b>게시해요.</b> 압축을 풀면 나오는 <code>content</code> 폴더를 GitHub 저장소의 <code>public</code> 폴더에 그대로 올려 주세요(public/content/…). 몇 분 뒤 모든 사람의 앱에 반영돼요. 파일을 Claude에게 보내 주셔도 돼요.</li>
+            <li><b>게시해요.</b> 압축을 풀면 나오는 <code>content</code> 폴더를 깃허브 저장소의 <code>public</code> 폴더에 그대로 올려 주세요(public/content/…). 몇 분 뒤 모든 사람의 앱에 반영돼요.</li>
           </ol>
           <button className="play" onClick={() => download('content.zip', buildZip(pack), 'application/zip')}>콘텐츠 파일 내려받기 (content.zip)</button>
           <label className="btn2 file-btn">
             이전에 받은 파일 불러오기 (.zip / pack.json)
             <input type="file" accept=".zip,.json" onChange={async (e) => {
               const f = e.target.files?.[0]; if (!f) return;
-              try { setPack(await readPackFile(f)); setNotice('파일을 불러왔어요.'); } catch (err) { setNotice(String((err as Error).message ?? err)); }
+              try { setPack(await readPackFile(f)); setNotice('파일을 불러왔어요.'); } catch { setNotice('콘텐츠 파일을 불러오지 못했어요. 파일 형식을 확인해 주세요.'); }
               e.target.value = '';
             }} />
           </label>
@@ -232,7 +232,7 @@ function NewStory({ existing, onCreate }: { existing: string[]; onCreate: (id: s
   const [open, setOpen] = useState(false);
   const [id, setId] = useState('');
   const [ko, setKo] = useState('');
-  const err = !id ? '' : !/^[a-z]{2,20}$/.test(id) ? '영어 소문자 2~20자로 써 주세요. (예: rabbit)' : existing.includes(id) ? '이미 있는 이름이에요.' : '';
+  const err = !id ? '' : !/^[a-z]{2,20}$/.test(id) ? '영어 소문자 2~20자로 써 주세요.' : existing.includes(id) ? '이미 있는 이름이에요.' : '';
   if (!open) return <button className="play" onClick={() => setOpen(true)}>+ 새 동화 만들기</button>;
   return (
     <form className="admin-card stack" onSubmit={(e) => { e.preventDefault(); if (id && ko.trim() && !err) onCreate(id, ko.trim()); }}>
@@ -240,7 +240,7 @@ function NewStory({ existing, onCreate }: { existing: string[]; onCreate: (id: s
       <label className="field" htmlFor="ns-ko"><span className="label">한국어 제목</span>
         <input id="ns-ko" value={ko} onChange={(e) => setKo(e.target.value)} placeholder="예: 토끼와 거북이" /></label>
       <label className="field" htmlFor="ns-id"><span className="label">주소용 이름 (영어 소문자)</span>
-        <input id="ns-id" value={id} onChange={(e) => setId(e.target.value.toLowerCase())} placeholder="rabbit" aria-invalid={!!err} /></label>
+        <input id="ns-id" value={id} onChange={(e) => setId(e.target.value.toLowerCase())} placeholder="영어 소문자로 입력해 주세요" aria-invalid={!!err} /></label>
       {err && <p className="form-error">{err}</p>}
       <div className="row">
         <button type="button" className="btn2" onClick={() => setOpen(false)}>취소</button>
@@ -293,7 +293,7 @@ function StoryEditor({ story, pack, builtIn, onChange, onDiscard }: {
 
   return (
     <section className="stack">
-      <h2>{story.title.ko || story.id} <small className="k">({story.id})</small></h2>
+      <h2>{story.title.ko || story.id}</h2>
 
       <div className="admin-card stack">
         <label className="field" htmlFor="st-ko"><span className="label">한국어 제목</span>
@@ -424,7 +424,7 @@ function WordsEditor({ pack, update }: { pack: Pack; update: (f: (p: Pack) => vo
         ))}
       </div>
       <form className="row admin-newword" onSubmit={(e) => { e.preventDefault(); if (newId && !idErr) { update((p) => { p.words.push({ id: newId, ko: '', bg: '#EAF2F7' }); }); setSel(newId); setNewId(''); } }}>
-        <input aria-label="새 낱말 이름 (영어 소문자)" placeholder="새 낱말 이름 (예: rabbit)" value={newId} onChange={(e) => setNewId(e.target.value.toLowerCase())} />
+        <input aria-label="새 낱말 이름 (영어 소문자)" placeholder="새 낱말 이름 (영어 소문자)" value={newId} onChange={(e) => setNewId(e.target.value.toLowerCase())} />
         <button className="btn2" type="submit" disabled={!newId || !!idErr}>+ 새 낱말</button>
       </form>
       {idErr && <p className="form-error">{idErr}</p>}
@@ -432,7 +432,7 @@ function WordsEditor({ pack, update }: { pack: Pack; update: (f: (p: Pack) => vo
       {w && (
         <div className="admin-card stack">
           <div className="row" style={{ alignItems: 'center' }}>
-            <b>{w.ko || w.id}</b><small className="k">{w.id}</small>
+            <b>{w.ko || w.id}</b>
           </div>
           <div className="admin-page">
             <label className="admin-pic square" style={{ background: w.bg }}>
@@ -473,7 +473,7 @@ function ServerPublish({ pack, onDone }: { pack: Pack; onDone: (p: Pack) => void
       <p className="k"><b>서버에 바로 게시</b> · {acc.email}</p>
       <button className="play" disabled={!!step} onClick={async () => {
         setErr('');
-        try { onDone(await publishToServer(pack, acc.userId!, setStep)); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+        try { onDone(await publishToServer(pack, acc.userId!, setStep)); } catch (e) { setErr(e instanceof Error && /[가-힣]/.test(e.message) ? e.message : '게시하지 못했어요. 연결과 권한을 확인해 주세요.'); }
         setStep('');
       }}>{step || '서버에 게시하기'}</button>
       {err && <p className="form-error">{err}</p>}
